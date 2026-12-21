@@ -1,0 +1,24 @@
+# Dépendances et builds
+node_modules/
+functions/lib/
+.dart_tool/
+build/
+.flutter-plugins*
+.packages
+
+# Firebase
+.firebase/
+*-debug.log
+firebase-export-*/
+
+# SECRETS : ne jamais versionner
+.env
+.env.*
+*.pem
+service-account*.json
+*-firebase-adminsdk-*.json
+.runtimeconfig.json
+
+# Système
+.DS_Store
+.idea/

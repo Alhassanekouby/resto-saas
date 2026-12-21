@@ -1,0 +1,63 @@
+import { z } from 'zod';
+import { COMPANY_ROLES } from './roles';
+import { COUNTRIES } from './countries';
+
+const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max);
+
+/** Code court lisible : lettres majuscules, chiffres et tirets. */
+const code = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,12}$/, 'Code invalide (2 à 12 caractères : A-Z, 0-9, -)');
+
+export const createCompanySchema = z.object({
+  legalName: trimmed(2, 120),
+  commercialName: trimmed(2, 120),
+  country: z.string().refine((c) => c in COUNTRIES, 'Pays non pris en charge'),
+  ninea: z.string().trim().regex(/^[0-9A-Z ]{7,20}$/i, 'NINEA invalide'),
+  rccm: trimmed(5, 40),
+  headOfficeAddress: trimmed(5, 200),
+  phone: trimmed(6, 25),
+  email: z.string().trim().toLowerCase().email(),
+  legalRepresentative: trimmed(2, 120),
+  admin: z.object({
+    email: z.string().trim().toLowerCase().email(),
+    firstName: trimmed(1, 60),
+    lastName: trimmed(1, 60),
+  }),
+});
+export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure au format HH:MM');
+
+export const createRestaurantSchema = z.object({
+  companyId: z.string().min(1),
+  name: trimmed(2, 120),
+  code,
+  address: trimmed(5, 200),
+  phone: trimmed(6, 25),
+  email: z.string().trim().toLowerCase().email().optional(),
+  cuisineType: trimmed(2, 60).optional(),
+  timezone: z.string().optional(),
+  capacity: z.number().int().min(0).max(5000).optional(),
+  defaultVatRateCode: z.string().default('normal'),
+  openingHours: z
+    .array(
+      z.object({
+        day: z.number().int().min(1).max(7), // 1 = lundi ... 7 = dimanche
+        opens: hhmm,
+        closes: hhmm,
+      }),
+    )
+    .max(21)
+    .default([]),
+});
+export type CreateRestaurantInput = z.infer<typeof createRestaurantSchema>;
+
+export const inviteEmployeeSchema = z.object({
+  companyId: z.string().min(1),
+  email: z.string().trim().toLowerCase().email(),
+  firstName: trimmed(1, 60),
+  lastName: trimmed(1, 60),
+  phone: trimmed(6, 25).optional(),
+  role: z.enum(COMPANY_ROLES),
+  restaurantIds: z.array(z.string().min(1)).max(50).default([]),
+});
+export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;

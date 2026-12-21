@@ -1,0 +1,115 @@
+rules_version = '2';
+
+// =====================================================================
+//  Règles de sécurité Firestore — Plateforme SaaS restaurants (MVP)
+//
+//  Principe : chaque utilisateur porte dans son jeton (custom claims) :
+//    - role          : super_admin | company_admin | owner | manager
+//                      | server | cook | cashier
+//    - companyId     : l'entreprise à laquelle il appartient
+//    - restaurantIds : la liste des établissements autorisés
+//  Ces claims ne sont posés QUE par les Cloud Functions.
+//
+//  Tout ce qui touche à l'argent, aux commandes, aux utilisateurs et
+//  au journal d'audit est écrit côté serveur uniquement.
+// =====================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Fonctions utilitaires ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+    function token() {
+      return request.auth.token;
+    }
+    function isSuperAdmin() {
+      return signedIn() && token().role == 'super_admin';
+    }
+    function inCompany(companyId) {
+      return signedIn() && token().companyId == companyId;
+    }
+    function hasRole(roles) {
+      return token().role in roles;
+    }
+    // Les administrateurs de l'entreprise et le propriétaire voient tous
+    // les établissements ; les autres seulement ceux qui leur sont affectés.
+    function canAccessRestaurant(companyId, restaurantId) {
+      return inCompany(companyId)
+        && (hasRole(['company_admin', 'owner'])
+            || restaurantId in token().restaurantIds);
+    }
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function stampedByCaller() {
+      return request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // ---------- Profils utilisateurs ----------
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow write: if false; // Cloud Functions uniquement
+    }
+
+    // ---------- Entreprises (tenants) ----------
+    match /companies/{companyId} {
+      allow read: if isSuperAdmin() || inCompany(companyId);
+
+      // L'administrateur client peut modifier les coordonnées,
+      // jamais l'identité fiscale (NINEA, RCCM), la formule ou le statut.
+      allow update: if inCompany(companyId)
+        && hasRole(['company_admin'])
+        && onlyChanges(['commercialName', 'phone', 'email', 'address',
+                        'billingInfo', 'updatedAt', 'updatedBy'])
+        && stampedByCaller();
+
+      allow create, delete: if false; // Cloud Functions uniquement
+
+      // Employés de l'entreprise
+      match /employees/{employeeId} {
+        allow read: if inCompany(companyId)
+          && (hasRole(['company_admin', 'owner', 'manager'])
+              || request.auth.uid == employeeId);
+        allow write: if false; // Cloud Functions uniquement
+      }
+
+      // Journal d'audit : lecture par la direction, écriture serveur
+      match /audit_logs/{logId} {
+        allow read: if isSuperAdmin()
+          || (inCompany(companyId) && hasRole(['company_admin', 'owner']));
+        allow write: if false;
+      }
+
+      // ---------- Établissements ----------
+      match /restaurants/{restaurantId} {
+        allow read: if isSuperAdmin() || canAccessRestaurant(companyId, restaurantId);
+
+        allow update: if canAccessRestaurant(companyId, restaurantId)
+          && hasRole(['company_admin', 'owner', 'manager'])
+          && onlyChanges(['name', 'phone', 'email', 'address', 'logoUrl',
+                          'photos', 'cuisineType', 'openingHours',
+                          'closedDays', 'capacity', 'gps',
+                          'updatedAt', 'updatedBy'])
+          && stampedByCaller();
+
+        allow create, delete: if false; // Cloud Functions uniquement
+
+        // Données opérationnelles (catalogue, commandes, caisse...) :
+        // lecture par l'équipe de l'établissement ; les droits d'écriture
+        // seront ouverts module par module dans les sprints suivants.
+        match /{document=**} {
+          allow read: if canAccessRestaurant(companyId, restaurantId);
+          allow write: if false;
+        }
+      }
+    }
+
+    // ---------- Tout le reste est fermé ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
