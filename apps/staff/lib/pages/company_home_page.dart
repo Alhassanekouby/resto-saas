@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/api.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
+import 'menu_page.dart';
 
 /// Espace de l'administrateur client et du propriétaire :
 /// établissements (F2) et employés (F3).
@@ -17,8 +18,26 @@ class CompanyHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Onglets selon le rôle : le gérant ne voit que le menu de ses établissements.
+    final tabs = <(Tab, Widget)>[
+      if (session.canManageCompany) ...[
+        (
+          const Tab(icon: Icon(Icons.storefront), text: 'Établissements'),
+          _RestaurantsTab(session: session, company: _company),
+        ),
+        (
+          const Tab(icon: Icon(Icons.groups), text: 'Employés'),
+          _EmployeesTab(session: session, company: _company),
+        ),
+      ],
+      (
+        const Tab(icon: Icon(Icons.restaurant_menu), text: 'Menu'),
+        MenuTab(session: session, company: _company),
+      ),
+    ];
+
     return DefaultTabController(
-      length: 2,
+      length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
           title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
@@ -36,15 +55,9 @@ class CompanyHomePage extends StatelessWidget {
               onPressed: () => FirebaseAuth.instance.signOut(),
             ),
           ],
-          bottom: const TabBar(tabs: [
-            Tab(icon: Icon(Icons.storefront), text: 'Établissements'),
-            Tab(icon: Icon(Icons.groups), text: 'Employés'),
-          ]),
+          bottom: TabBar(tabs: [for (final t in tabs) t.$1]),
         ),
-        body: TabBarView(children: [
-          _RestaurantsTab(session: session, company: _company),
-          _EmployeesTab(session: session, company: _company),
-        ]),
+        body: TabBarView(children: [for (final t in tabs) t.$2]),
       ),
     );
   }

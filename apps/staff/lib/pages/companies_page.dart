@@ -60,7 +60,9 @@ class CompaniesPage extends StatelessWidget {
                 title: Text('${c['commercialName'] ?? ''}'),
                 subtitle: Text(
                     '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? 'ID fiscal'} ${c['taxId'] ?? ''} · ${c['country'] ?? ''} · ${c['currency'] ?? ''}'),
-                trailing: Chip(label: Text('${c['subscriptionStatus'] ?? ''}')),
+                trailing: Chip(
+                    label: Text(subscriptionLabels[c['subscriptionStatus']] ??
+                        '${c['subscriptionStatus'] ?? ''}')),
               );
             },
           );
@@ -80,6 +82,17 @@ class CompaniesPage extends StatelessWidget {
     }
   }
 }
+
+/// Statuts d'abonnement (cahier des charges, § 11).
+const Map<String, String> subscriptionLabels = {
+  'trial': 'Essai gratuit',
+  'active': 'Actif',
+  'pending_payment': 'En attente de paiement',
+  'payment_failed': 'Paiement échoué',
+  'suspended': 'Suspendu',
+  'cancelled': 'Résilié',
+  'expired': 'Expiré',
+};
 
 /// Pays pris en charge (doit correspondre à functions/src/domain/countries.ts).
 const Map<String, ({String name, String taxIdLabel, String phoneHint})>

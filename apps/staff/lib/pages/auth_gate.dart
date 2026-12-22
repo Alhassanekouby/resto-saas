@@ -56,7 +56,7 @@ class _SessionLoaderState extends State<_SessionLoader> {
         if (session.isSuperAdmin) {
           return CompaniesPage(session: session);
         }
-        if (session.canManageCompany && session.companyId != null) {
+        if (session.canEditCatalog && session.companyId != null) {
           return CompanyHomePage(session: session);
         }
         return LimitedAccessPage(session: session);

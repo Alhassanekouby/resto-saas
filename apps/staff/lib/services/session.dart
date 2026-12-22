@@ -17,6 +17,8 @@ class Session {
 
   bool get isSuperAdmin => role == 'super_admin';
   bool get canManageCompany => role == 'company_admin' || role == 'owner';
+  bool get isManager => role == 'manager';
+  bool get canEditCatalog => canManageCompany || isManager;
 
   static Future<Session> load(User user) async {
     // true = force le rafraîchissement, pour récupérer un rôle tout juste attribué.

@@ -43,6 +43,83 @@ service cloud.firestore {
     function onlyChanges(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
     }
+    // ---------- Catalogue ----------
+    function canEditCatalog(companyId, restaurantId) {
+      return canAccessRestaurant(companyId, restaurantId)
+        && hasRole(['company_admin', 'owner', 'manager']);
+    }
+
+    // Traçabilité : createdAt/createdBy posés à la création, jamais modifiés.
+    function auditFieldsOk() {
+      let d = request.resource.data;
+      return d.updatedBy == request.auth.uid
+        && d.updatedAt == request.time
+        && (resource == null
+            ? (d.createdBy == request.auth.uid && d.createdAt == request.time)
+            : (d.createdBy == resource.data.createdBy
+               && d.createdAt == resource.data.createdAt));
+    }
+
+    function validCategory(companyId, restaurantId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'name', 'position', 'active',
+                               'companyId', 'restaurantId',
+                               'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['name', 'position', 'active', 'companyId', 'restaurantId'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.position is int
+        && d.active is bool
+        && d.companyId == companyId
+        && d.restaurantId == restaurantId
+        && auditFieldsOk();
+    }
+
+    // Les 14 allergènes réglementaires (codes internes).
+    function allergenCodes() {
+      return ['gluten', 'crustaces', 'oeufs', 'poisson', 'arachides', 'soja',
+              'lait', 'fruits_a_coque', 'celeri', 'moutarde', 'sesame',
+              'sulfites', 'lupin', 'mollusques'];
+    }
+
+    function optionalInt(d, key, min, max) {
+      return !(key in d) || d[key] == null
+        || (d[key] is int && d[key] >= min && d[key] <= max);
+    }
+
+    function validProduct(companyId, restaurantId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'reference', 'name', 'description',
+                               'categoryId', 'price', 'promoPrice',
+                               'vatRateCode', 'prepMinutes', 'allergens',
+                               'available', 'availableQuantity', 'maxQuantity',
+                               'status', 'station', 'optionGroups', 'imageUrl',
+                               'position', 'companyId', 'restaurantId',
+                               'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['name', 'categoryId', 'price', 'vatRateCode',
+                            'available', 'status', 'companyId', 'restaurantId'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.categoryId is string
+        // Prix en unités entières de la devise (GNF, XOF : pas de décimales).
+        && d.price is int && d.price >= 0 && d.price <= 1000000000
+        && (!('promoPrice' in d) || d.promoPrice == null
+            || (d.promoPrice is int && d.promoPrice >= 0 && d.promoPrice < d.price))
+        && d.vatRateCode is string
+        && d.available is bool
+        && d.status in ['active', 'inactive']
+        && optionalInt(d, 'prepMinutes', 0, 240)
+        && optionalInt(d, 'maxQuantity', 1, 999)
+        && optionalInt(d, 'availableQuantity', 0, 100000)
+        && optionalInt(d, 'position', -100000, 100000)
+        && (!('allergens' in d) || (d.allergens is list
+            && d.allergens.hasOnly(allergenCodes())))
+        // Le détail des options est revérifié par le serveur à chaque commande.
+        && (!('optionGroups' in d) || (d.optionGroups is list
+            && d.optionGroups.size() <= 20))
+        && d.companyId == companyId
+        && d.restaurantId == restaurantId
+        && auditFieldsOk();
+    }
+
     function stampedByCaller() {
       return request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time;
@@ -97,9 +174,26 @@ service cloud.firestore {
 
         allow create, delete: if false; // Cloud Functions uniquement
 
-        // Données opérationnelles (catalogue, commandes, caisse...) :
-        // lecture par l'équipe de l'établissement ; les droits d'écriture
-        // seront ouverts module par module dans les sprints suivants.
+        // ---------- Catalogue (Sprint 2) ----------
+        match /categories/{categoryId} {
+          allow read: if canAccessRestaurant(companyId, restaurantId);
+          allow create, update: if canEditCatalog(companyId, restaurantId)
+            && validCategory(companyId, restaurantId);
+          allow delete: if canEditCatalog(companyId, restaurantId);
+        }
+
+        // Les produits ne se suppriment pas (historique des commandes) :
+        // on les passe en statut « inactive ».
+        match /products/{productId} {
+          allow read: if canAccessRestaurant(companyId, restaurantId);
+          allow create, update: if canEditCatalog(companyId, restaurantId)
+            && validProduct(companyId, restaurantId);
+          allow delete: if false;
+        }
+
+        // Autres données opérationnelles (commandes, caisse...) :
+        // lecture par l'équipe de l'établissement ; écriture ouverte
+        // module par module dans les sprints suivants.
         match /{document=**} {
           allow read: if canAccessRestaurant(companyId, restaurantId);
           allow write: if false;

@@ -1,0 +1,334 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../services/api.dart';
+import '../services/catalog.dart';
+import '../services/money.dart';
+import '../services/session.dart';
+import 'form_dialog.dart';
+
+/// Ouvre le formulaire de création ou de modification d'un produit.
+Future<void> showProductDialog(
+  BuildContext context, {
+  required DocumentSnapshot<Map<String, dynamic>> restaurant,
+  required String categoryId,
+  required Session session,
+  QueryDocumentSnapshot<Map<String, dynamic>>? existing,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _ProductDialog(
+      restaurant: restaurant,
+      categoryId: categoryId,
+      session: session,
+      existing: existing,
+    ),
+  );
+}
+
+class _ProductDialog extends StatefulWidget {
+  const _ProductDialog({
+    required this.restaurant,
+    required this.categoryId,
+    required this.session,
+    this.existing,
+  });
+
+  final DocumentSnapshot<Map<String, dynamic>> restaurant;
+  final String categoryId;
+  final Session session;
+  final QueryDocumentSnapshot<Map<String, dynamic>>? existing;
+
+  @override
+  State<_ProductDialog> createState() => _ProductDialogState();
+}
+
+class _ProductDialogState extends State<_ProductDialog> {
+  late final Map<String, dynamic> _initial = widget.existing?.data() ?? {};
+  late final _name = TextEditingController(text: _initial['name'] as String?);
+  late final _description =
+      TextEditingController(text: _initial['description'] as String?);
+  late final _price = TextEditingController(
+      text: _initial['price'] != null ? '${_initial['price']}' : '');
+  late final _promo = TextEditingController(
+      text: _initial['promoPrice'] != null ? '${_initial['promoPrice']}' : '');
+  late final _prep = TextEditingController(
+      text: _initial['prepMinutes'] != null ? '${_initial['prepMinutes']}' : '');
+
+  late String _vatRateCode = (_initial['vatRateCode'] as String?) ??
+      (widget.restaurant.data()?['defaultVatRateCode'] as String?) ??
+      'normal';
+  late String? _station = _initial['station'] as String?;
+  late final Set<String> _allergens = {
+    ...((_initial['allergens'] as List?) ?? const []).whereType<String>()
+  };
+  late bool _available = _initial['available'] != false;
+  late bool _active = _initial['status'] != 'inactive';
+  late final List<OptionGroup> _groups = [
+    for (final g in (_initial['optionGroups'] as List? ?? const []))
+      if (g is Map) OptionGroup.fromMap(Map<String, dynamic>.from(g)),
+  ];
+
+  String get _currency => '${widget.restaurant.data()?['currency'] ?? ''}';
+
+  List<Map<String, dynamic>> get _vatRates => [
+        for (final r in (widget.restaurant.data()?['vatRates'] as List? ?? const []))
+          if (r is Map) Map<String, dynamic>.from(r),
+      ];
+
+  Future<Map<String, dynamic>> _save() async {
+    final price = parseMoney(_price.text);
+    if (price == null) throw ApiException('Prix invalide.');
+    final promo = _promo.text.trim().isEmpty ? null : parseMoney(_promo.text);
+    if (_promo.text.trim().isNotEmpty && promo == null) {
+      throw ApiException('Prix promotionnel invalide.');
+    }
+    if (promo != null && promo >= price) {
+      throw ApiException('Le prix promotionnel doit être inférieur au prix normal.');
+    }
+    final prep = _prep.text.trim().isEmpty ? null : int.tryParse(_prep.text.trim());
+    if (_prep.text.trim().isNotEmpty && (prep == null || prep < 0 || prep > 240)) {
+      throw ApiException('Temps de préparation : entre 0 et 240 minutes.');
+    }
+    for (final g in _groups) {
+      final error = g.validate();
+      if (error != null) throw ApiException(error);
+    }
+
+    final uid = widget.session.user.uid;
+    final data = <String, dynamic>{
+      'name': _name.text.trim(),
+      'description': _description.text.trim(),
+      'categoryId': widget.categoryId,
+      'price': price,
+      'promoPrice': promo,
+      'vatRateCode': _vatRateCode,
+      'prepMinutes': prep,
+      'station': _station,
+      'allergens': _allergens.toList()..sort(),
+      'available': _available,
+      'status': _active ? 'active' : 'inactive',
+      'optionGroups': [for (final g in _groups) g.toMap()],
+      'companyId': widget.session.companyId,
+      'restaurantId': widget.restaurant.id,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': uid,
+    };
+
+    final existing = widget.existing;
+    if (existing != null) {
+      await existing.reference.update(data);
+      return {'id': existing.id};
+    }
+    final ref = widget.restaurant.reference.collection('products').doc();
+    await ref.set({
+      ...data,
+      'id': ref.id,
+      'createdAt': FieldValue.serverTimestamp(),
+      'createdBy': uid,
+    });
+    return {'id': ref.id};
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FormDialog(
+      title: widget.existing == null ? 'Nouveau produit' : 'Modifier le produit',
+      submitLabel: 'Enregistrer',
+      onSubmit: _save,
+      fieldsBuilder: (_) => [
+        requiredField(_name, 'Nom du produit', minLength: 1),
+        TextFormField(
+          controller: _description,
+          decoration: const InputDecoration(labelText: 'Description'),
+          maxLines: 2,
+        ),
+        Row(children: [
+          Expanded(
+            child: TextFormField(
+              controller: _price,
+              decoration: InputDecoration(labelText: 'Prix de vente TTC ($_currency)'),
+              keyboardType: TextInputType.number,
+              validator: (v) => parseMoney(v ?? '') == null ? 'Montant entier attendu' : null,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextFormField(
+              controller: _promo,
+              decoration: InputDecoration(labelText: 'Prix promo ($_currency, facultatif)'),
+              keyboardType: TextInputType.number,
+            ),
+          ),
+        ]),
+        Row(children: [
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: _vatRates.any((r) => r['code'] == _vatRateCode)
+                  ? _vatRateCode
+                  : null,
+              decoration: const InputDecoration(labelText: 'TVA'),
+              items: [
+                for (final r in _vatRates)
+                  DropdownMenuItem(
+                      value: '${r['code']}', child: Text('${r['label']}')),
+              ],
+              validator: (v) => v == null ? 'Choisissez un taux' : null,
+              onChanged: (v) => setState(() => _vatRateCode = v ?? _vatRateCode),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextFormField(
+              controller: _prep,
+              decoration: const InputDecoration(labelText: 'Préparation (min)'),
+              keyboardType: TextInputType.number,
+            ),
+          ),
+        ]),
+        DropdownButtonFormField<String?>(
+          initialValue: _station,
+          decoration: const InputDecoration(labelText: 'Poste de préparation'),
+          items: [
+            const DropdownMenuItem<String?>(value: null, child: Text('Aucun')),
+            for (final e in stationLabels.entries)
+              DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
+          ],
+          onChanged: (v) => setState(() => _station = v),
+        ),
+        Text('Allergènes', style: theme.textTheme.titleSmall),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final e in allergenLabels.entries)
+              FilterChip(
+                label: Text(e.value),
+                selected: _allergens.contains(e.key),
+                onSelected: (v) => setState(
+                    () => v ? _allergens.add(e.key) : _allergens.remove(e.key)),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Disponible à la commande'),
+          subtitle: const Text('Désactivez pour suspendre temporairement le plat.'),
+          value: _available,
+          onChanged: (v) => setState(() => _available = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Produit actif'),
+          subtitle: const Text('Un produit inactif disparaît du menu sans être supprimé.'),
+          value: _active,
+          onChanged: (v) => setState(() => _active = v),
+        ),
+        const Divider(),
+        Text('Options (taille, sauces, suppléments…)', style: theme.textTheme.titleSmall),
+        for (final g in _groups) _groupEditor(g),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _groups.add(
+                OptionGroup(name: '', options: [OptionChoice(name: '')]))),
+            icon: const Icon(Icons.add),
+            label: const Text('Ajouter un groupe d\'options'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _groupEditor(OptionGroup g) {
+    return Card(
+      key: ObjectKey(g),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Expanded(
+                flex: 3,
+                child: TextFormField(
+                  initialValue: g.name,
+                  decoration: const InputDecoration(labelText: 'Nom du groupe (ex. Sauce)'),
+                  onChanged: (v) => g.name = v,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 70,
+                child: TextFormField(
+                  initialValue: '${g.min}',
+                  decoration: const InputDecoration(labelText: 'Min'),
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => g.min = int.tryParse(v) ?? g.min,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 70,
+                child: TextFormField(
+                  initialValue: '${g.max}',
+                  decoration: const InputDecoration(labelText: 'Max'),
+                  keyboardType: TextInputType.number,
+                  onChanged: (v) => g.max = int.tryParse(v) ?? g.max,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Supprimer le groupe',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => setState(() => _groups.remove(g)),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Text('Min 0 = facultatif ; min 1 = choix obligatoire.',
+                style: Theme.of(context).textTheme.bodySmall),
+            for (final o in g.options)
+              Padding(
+                key: ObjectKey(o),
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextFormField(
+                      initialValue: o.name,
+                      decoration: const InputDecoration(labelText: 'Choix'),
+                      onChanged: (v) => o.name = v,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      initialValue: '${o.price}',
+                      decoration: InputDecoration(labelText: 'Supplément ($_currency)'),
+                      keyboardType: TextInputType.number,
+                      onChanged: (v) => o.price = parseMoney(v) ?? -1,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Supprimer ce choix',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => g.options.remove(o)),
+                  ),
+                ]),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => g.options.add(OptionChoice(name: ''))),
+                icon: const Icon(Icons.add),
+                label: const Text('Ajouter un choix'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

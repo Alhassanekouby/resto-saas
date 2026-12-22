@@ -14,6 +14,8 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF)
 | Règles métier (qui peut faire quoi) | `functions/src/domain/` | F1 à F3 |
 | Paramètres par pays (Guinée, Sénégal) | `functions/src/domain/countries.ts` | Note de conformité |
 | Premier super administrateur | `functions/scripts/set-super-admin.ts` | F1 |
+| **Sprint 2** — Règles et tests du catalogue | `firestore.rules`, `tests/rules/catalog.rules.test.ts` | M1, M2, scénario 4 |
+| **Sprint 2** — Onglet Menu (catégories, produits, options, disponibilité) | `apps/staff/lib/pages/menu_page.dart`, `apps/staff/lib/widgets/product_dialog.dart` | M1, M2 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).
 
