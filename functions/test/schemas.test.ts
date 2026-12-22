@@ -1,37 +1,53 @@
 import { createCompanySchema, createRestaurantSchema, inviteEmployeeSchema } from '../src/domain/schemas';
+import { getCountry } from '../src/domain/countries';
 
-const validCompany = {
-  legalName: 'Teranga Food SARL',
-  commercialName: 'Teranga Food',
-  country: 'SN',
-  ninea: '0012345 2G3',
-  rccm: 'SN-DKR-2024-B-12345',
-  headOfficeAddress: 'Rue 10, Point E, Dakar',
-  phone: '+221 77 000 00 00',
-  email: 'Contact@Teranga.sn',
-  legalRepresentative: 'Awa Ndiaye',
-  admin: { email: 'awa@teranga.sn', firstName: 'Awa', lastName: 'Ndiaye' },
+const guinea = {
+  legalName: 'Jamla SARLU',
+  commercialName: 'Jamla',
+  country: 'GN',
+  taxId: '123456789',
+  rccm: 'GN.TCC.2025.B.01234',
+  headOfficeAddress: 'Kaloum, Conakry',
+  phone: '+224 620 00 00 00',
+  email: 'Contact@Jamla.gn',
+  legalRepresentative: 'Mariama Bah',
+  admin: { email: 'mariama@jamla.gn', firstName: 'Mariama', lastName: 'Bah' },
 };
 
 describe('schéma entreprise', () => {
-  it('accepte une entreprise sénégalaise valide et normalise l\'e-mail', () => {
-    const parsed = createCompanySchema.parse(validCompany);
-    expect(parsed.email).toBe('contact@teranga.sn');
+  it('accepte une entreprise guinéenne valide et normalise l\'e-mail', () => {
+    const parsed = createCompanySchema.parse(guinea);
+    expect(parsed.email).toBe('contact@jamla.gn');
+  });
+  it('accepte une entreprise sénégalaise avec son NINEA', () => {
+    const r = createCompanySchema.safeParse({ ...guinea, country: 'SN', taxId: '0012345 2G3' });
+    expect(r.success).toBe(true);
   });
   it('refuse un pays non pris en charge', () => {
-    expect(createCompanySchema.safeParse({ ...validCompany, country: 'FR' }).success).toBe(false);
+    expect(createCompanySchema.safeParse({ ...guinea, country: 'FR' }).success).toBe(false);
   });
-  it('refuse un NINEA vide ou fantaisiste', () => {
-    expect(createCompanySchema.safeParse({ ...validCompany, ninea: '12' }).success).toBe(false);
-    expect(createCompanySchema.safeParse({ ...validCompany, ninea: '<script>' }).success).toBe(false);
+  it('refuse un identifiant fiscal vide ou fantaisiste, avec le bon libellé', () => {
+    const r = createCompanySchema.safeParse({ ...guinea, taxId: '<script>' });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe('NIF invalide');
+    expect(createCompanySchema.safeParse({ ...guinea, taxId: '12' }).success).toBe(false);
+  });
+});
+
+describe('paramètres pays', () => {
+  it('Guinée : franc guinéen, fuseau Conakry, TVA 18 % sans taux réduit', () => {
+    const gn = getCountry('GN');
+    expect(gn.currency).toBe('GNF');
+    expect(gn.defaultTimezone).toBe('Africa/Conakry');
+    expect(gn.vatRates.map((r) => r.basisPoints)).toEqual([1800, 0]);
   });
 });
 
 describe('schéma établissement', () => {
-  const base = { companyId: 'A', name: 'Teranga Plateau', code: 'dkr-01', address: 'Avenue Pompidou, Dakar', phone: '+221 33 000 00 00' };
+  const base = { companyId: 'A', name: 'Jamla Kaloum', code: 'ckry-01', address: 'Kaloum, Conakry', phone: '+224 620 00 00 00' };
   it('met le code en majuscules et applique les valeurs par défaut', () => {
     const parsed = createRestaurantSchema.parse(base);
-    expect(parsed.code).toBe('DKR-01');
+    expect(parsed.code).toBe('CKRY-01');
     expect(parsed.defaultVatRateCode).toBe('normal');
     expect(parsed.openingHours).toEqual([]);
   });
@@ -43,7 +59,7 @@ describe('schéma établissement', () => {
 
 describe('schéma invitation', () => {
   it('refuse le rôle super_admin', () => {
-    const r = inviteEmployeeSchema.safeParse({ companyId: 'A', email: 'x@y.sn', firstName: 'X', lastName: 'Y', role: 'super_admin' });
+    const r = inviteEmployeeSchema.safeParse({ companyId: 'A', email: 'x@y.gn', firstName: 'X', lastName: 'Y', role: 'super_admin' });
     expect(r.success).toBe(false);
   });
 });

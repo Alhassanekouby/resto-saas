@@ -59,7 +59,7 @@ class CompaniesPage extends StatelessWidget {
                 leading: const Icon(Icons.business),
                 title: Text('${c['commercialName'] ?? ''}'),
                 subtitle: Text(
-                    '${c['legalName'] ?? ''} · NINEA ${c['ninea'] ?? ''} · ${c['country'] ?? ''}'),
+                    '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? 'ID fiscal'} ${c['taxId'] ?? ''} · ${c['country'] ?? ''} · ${c['currency'] ?? ''}'),
                 trailing: Chip(label: Text('${c['subscriptionStatus'] ?? ''}')),
               );
             },
@@ -70,63 +70,96 @@ class CompaniesPage extends StatelessWidget {
   }
 
   Future<void> _create(BuildContext context) async {
-    final legalName = TextEditingController();
-    final commercialName = TextEditingController();
-    final ninea = TextEditingController();
-    final rccm = TextEditingController();
-    final address = TextEditingController();
-    final phone = TextEditingController();
-    final email = TextEditingController();
-    final representative = TextEditingController();
-    final adminFirst = TextEditingController();
-    final adminLast = TextEditingController();
-    final adminEmail = TextEditingController();
-
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => FormDialog(
-        title: 'Nouvelle entreprise (Sénégal)',
-        submitLabel: 'Créer',
-        fieldsBuilder: (_) => [
-          requiredField(legalName, 'Raison sociale'),
-          requiredField(commercialName, 'Nom commercial'),
-          requiredField(ninea, 'NINEA', minLength: 7),
-          requiredField(rccm, 'RCCM', minLength: 5),
-          requiredField(address, 'Adresse du siège', minLength: 5),
-          requiredField(phone, 'Téléphone', minLength: 6,
-              keyboardType: TextInputType.phone, hint: '+221 …'),
-          requiredField(email, 'E-mail de l\'entreprise',
-              keyboardType: TextInputType.emailAddress),
-          requiredField(representative, 'Responsable légal'),
-          const Divider(),
-          const Text('Administrateur du compte'),
-          requiredField(adminFirst, 'Prénom', minLength: 1),
-          requiredField(adminLast, 'Nom', minLength: 1),
-          requiredField(adminEmail, 'E-mail de l\'administrateur',
-              keyboardType: TextInputType.emailAddress),
-        ],
-        onSubmit: () => Api.instance.createCompany({
-          'legalName': legalName.text,
-          'commercialName': commercialName.text,
-          'country': 'SN',
-          'ninea': ninea.text,
-          'rccm': rccm.text,
-          'headOfficeAddress': address.text,
-          'phone': phone.text,
-          'email': email.text,
-          'legalRepresentative': representative.text,
-          'admin': {
-            'firstName': adminFirst.text,
-            'lastName': adminLast.text,
-            'email': adminEmail.text,
-          },
-        }),
-      ),
+      builder: (_) => const _CreateCompanyDialog(),
     );
-
     if (result != null && context.mounted) {
       await showInvitationLink(
           context, 'Entreprise créée', result['invitationLink']);
     }
+  }
+}
+
+/// Pays pris en charge (doit correspondre à functions/src/domain/countries.ts).
+const Map<String, ({String name, String taxIdLabel, String phoneHint})>
+    supportedCountries = {
+  'GN': (name: 'Guinée', taxIdLabel: 'NIF', phoneHint: '+224 …'),
+  'SN': (name: 'Sénégal', taxIdLabel: 'NINEA', phoneHint: '+221 …'),
+};
+
+class _CreateCompanyDialog extends StatefulWidget {
+  const _CreateCompanyDialog();
+
+  @override
+  State<_CreateCompanyDialog> createState() => _CreateCompanyDialogState();
+}
+
+class _CreateCompanyDialogState extends State<_CreateCompanyDialog> {
+  String _country = 'GN';
+  final _legalName = TextEditingController();
+  final _commercialName = TextEditingController();
+  final _taxId = TextEditingController();
+  final _rccm = TextEditingController();
+  final _address = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
+  final _representative = TextEditingController();
+  final _adminFirst = TextEditingController();
+  final _adminLast = TextEditingController();
+  final _adminEmail = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) {
+    final country = supportedCountries[_country]!;
+    return FormDialog(
+      title: 'Nouvelle entreprise',
+      submitLabel: 'Créer',
+      fieldsBuilder: (_) => [
+        DropdownButtonFormField<String>(
+          initialValue: _country,
+          decoration: const InputDecoration(labelText: 'Pays'),
+          items: [
+            for (final e in supportedCountries.entries)
+              DropdownMenuItem(value: e.key, child: Text(e.value.name)),
+          ],
+          onChanged: (c) => setState(() => _country = c ?? _country),
+        ),
+        requiredField(_legalName, 'Raison sociale'),
+        requiredField(_commercialName, 'Nom commercial'),
+        requiredField(_taxId, country.taxIdLabel, minLength: 5),
+        requiredField(_rccm, 'RCCM', minLength: 5),
+        requiredField(_address, 'Adresse du siège', minLength: 5),
+        requiredField(_phone, 'Téléphone',
+            minLength: 6,
+            keyboardType: TextInputType.phone,
+            hint: country.phoneHint),
+        requiredField(_email, 'E-mail de l\'entreprise',
+            keyboardType: TextInputType.emailAddress),
+        requiredField(_representative, 'Responsable légal'),
+        const Divider(),
+        const Text('Administrateur du compte'),
+        requiredField(_adminFirst, 'Prénom', minLength: 1),
+        requiredField(_adminLast, 'Nom', minLength: 1),
+        requiredField(_adminEmail, 'E-mail de l\'administrateur',
+            keyboardType: TextInputType.emailAddress),
+      ],
+      onSubmit: () => Api.instance.createCompany({
+        'legalName': _legalName.text,
+        'commercialName': _commercialName.text,
+        'country': _country,
+        'taxId': _taxId.text,
+        'rccm': _rccm.text,
+        'headOfficeAddress': _address.text,
+        'phone': _phone.text,
+        'email': _email.text,
+        'legalRepresentative': _representative.text,
+        'admin': {
+          'firstName': _adminFirst.text,
+          'lastName': _adminLast.text,
+          'email': _adminEmail.text,
+        },
+      }),
+    );
   }
 }

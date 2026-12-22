@@ -11,7 +11,8 @@ export const createCompanySchema = z.object({
   legalName: trimmed(2, 120),
   commercialName: trimmed(2, 120),
   country: z.string().refine((c) => c in COUNTRIES, 'Pays non pris en charge'),
-  ninea: z.string().trim().regex(/^[0-9A-Z ]{7,20}$/i, 'NINEA invalide'),
+  /** Identifiant fiscal : NIF en Guinée, NINEA au Sénégal. */
+  taxId: z.string().trim(),
   rccm: trimmed(5, 40),
   headOfficeAddress: trimmed(5, 200),
   phone: trimmed(6, 25),
@@ -22,6 +23,11 @@ export const createCompanySchema = z.object({
     firstName: trimmed(1, 60),
     lastName: trimmed(1, 60),
   }),
+}).superRefine((data, ctx) => {
+  const country = COUNTRIES[data.country];
+  if (country && !country.taxIdPattern.test(data.taxId)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['taxId'], message: `${country.taxIdLabel} invalide` });
+  }
 });
 export type CreateCompanyInput = z.infer<typeof createCompanySchema>;
 

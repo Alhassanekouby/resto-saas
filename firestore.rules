@@ -59,7 +59,7 @@ service cloud.firestore {
       allow read: if isSuperAdmin() || inCompany(companyId);
 
       // L'administrateur client peut modifier les coordonnées,
-      // jamais l'identité fiscale (NINEA, RCCM), la formule ou le statut.
+      // jamais l'identité fiscale (NIF ou NINEA, RCCM), la formule ou le statut.
       allow update: if inCompany(companyId)
         && hasRole(['company_admin'])
         && onlyChanges(['commercialName', 'phone', 'email', 'address',

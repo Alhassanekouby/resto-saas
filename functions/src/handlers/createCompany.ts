@@ -17,12 +17,17 @@ export const createCompany = onCall(async (request) => {
   enforce(canCreateCompany(caller.claims));
   const input = parseInput(createCompanySchema, request.data);
   const country = getCountry(input.country);
-  const ninea = input.ninea.replace(/\s+/g, '').toUpperCase();
+  const taxId = input.taxId.replace(/\s+/g, '').toUpperCase();
 
-  // Un NINEA ne peut être enregistré qu'une fois sur la plateforme.
-  const duplicate = await db.collection('companies').where('ninea', '==', ninea).limit(1).get();
+  // Un identifiant fiscal ne peut être enregistré qu'une fois par pays.
+  const duplicate = await db
+    .collection('companies')
+    .where('country', '==', country.code)
+    .where('taxId', '==', taxId)
+    .limit(1)
+    .get();
   if (!duplicate.empty) {
-    throw new HttpsError('already-exists', 'Une entreprise avec ce NINEA existe déjà.');
+    throw new HttpsError('already-exists', `Une entreprise avec ce ${country.taxIdLabel} existe déjà.`);
   }
 
   const companyRef = db.collection('companies').doc();
@@ -42,7 +47,8 @@ export const createCompany = onCall(async (request) => {
     commercialName: input.commercialName,
     country: country.code,
     currency: country.currency,
-    ninea,
+    taxId,
+    taxIdLabel: country.taxIdLabel,
     rccm: input.rccm,
     headOfficeAddress: input.headOfficeAddress,
     phone: input.phone,

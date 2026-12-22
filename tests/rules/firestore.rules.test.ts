@@ -46,7 +46,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     for (const c of [A, B]) {
-      await setDoc(doc(db, 'companies', c), { id: c, legalName: `Entreprise ${c}`, ninea: '0012345', status: 'active' });
+      await setDoc(doc(db, 'companies', c), { id: c, legalName: `Entreprise ${c}`, taxId: '0012345', status: 'active' });
     }
     await setDoc(doc(db, 'companies', A, 'restaurants', 'rA1'), { id: 'rA1', companyId: A, name: 'Plateau' });
     await setDoc(doc(db, 'companies', A, 'restaurants', 'rA2'), { id: 'rA2', companyId: A, name: 'Almadies' });
@@ -103,7 +103,7 @@ describe('Scénario 23 — permissions à l\'intérieur d\'une entreprise', () =
   });
   it('l\'admin ne peut pas modifier son NINEA lui-même', async () => {
     await assertFails(updateDoc(doc(as(users.adminA), 'companies', A), {
-      ninea: '9999999', updatedAt: serverTimestamp(), updatedBy: 'adminA',
+      taxId: '9999999', updatedAt: serverTimestamp(), updatedBy: 'adminA',
     }));
     await assertSucceeds(updateDoc(doc(as(users.adminA), 'companies', A), {
       phone: '+221 77 222 22 22', updatedAt: serverTimestamp(), updatedBy: 'adminA',

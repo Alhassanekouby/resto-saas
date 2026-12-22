@@ -1,6 +1,6 @@
 # resto-saas — Plateforme SaaS de gestion des restaurants
 
-Projet dirigé par Alhassane DIALLO. Pays pilote : Sénégal (franc CFA, XOF).
+Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF), puis Sénégal (franc CFA, XOF).
 
 ## Contenu du Sprint 1 (fondations SaaS)
 
@@ -12,7 +12,7 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Sénégal (franc CFA, XOF).
 | Création d'un établissement | `functions/src/handlers/createRestaurant.ts` | F2 |
 | Invitation d'un employé avec un rôle | `functions/src/handlers/inviteEmployee.ts` | F3 |
 | Règles métier (qui peut faire quoi) | `functions/src/domain/` | F1 à F3 |
-| Paramètres fiscaux du Sénégal | `functions/src/domain/countries.ts` | Note de conformité |
+| Paramètres par pays (Guinée, Sénégal) | `functions/src/domain/countries.ts` | Note de conformité |
 | Premier super administrateur | `functions/scripts/set-super-admin.ts` | F1 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).
