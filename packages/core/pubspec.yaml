@@ -1,0 +1,19 @@
+name: resto_core
+description: Code partagé entre les applications Resto SaaS (modèles, panier, écran de commande).
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Versions alignées automatiquement sur celles des applications.
+  cloud_firestore: any
+  cloud_functions: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

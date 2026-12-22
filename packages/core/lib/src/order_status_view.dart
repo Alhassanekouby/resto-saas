@@ -1,0 +1,102 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import 'money.dart';
+
+/// Statuts de commande affichés aux clients et au personnel.
+const Map<String, String> orderStatusLabels = {
+  'new': 'Reçue',
+  'accepted': 'Acceptée',
+  'preparing': 'En préparation',
+  'ready': 'Prête',
+  'served': 'Servie',
+  'completed': 'Terminée',
+  'cancelled': 'Annulée',
+};
+
+/// Suivi en temps réel d'une commande par le client.
+class OrderStatusView extends StatelessWidget {
+  const OrderStatusView({super.key, required this.orderRef, this.onNewOrder});
+
+  final DocumentReference<Map<String, dynamic>> orderRef;
+  final VoidCallback? onNewOrder;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: orderRef.snapshots(),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Center(child: Text('Suivi indisponible : ${snap.error}'));
+        }
+        final o = snap.data?.data();
+        if (o == null) return const Center(child: CircularProgressIndicator());
+
+        final currency = '${o['currency'] ?? ''}';
+        final lines = (o['lines'] as List? ?? const []).whereType<Map>().toList();
+        final status = '${o['status']}';
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text('Commande n°', textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium),
+                Text('${o['displayNumber']}', textAlign: TextAlign.center,
+                    style: theme.textTheme.displayLarge),
+                const SizedBox(height: 8),
+                Center(
+                  child: Chip(
+                    label: Text(orderStatusLabels[status] ?? status,
+                        style: theme.textTheme.titleMedium),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  status == 'ready'
+                      ? 'Votre commande est prête !'
+                      : 'Gardez cette page ouverte : elle se met à jour toute seule.',
+                  textAlign: TextAlign.center,
+                ),
+                const Divider(height: 32),
+                for (final l in lines)
+                  ListTile(
+                    dense: true,
+                    title: Text('${l['quantity']} × ${l['name']}'),
+                    subtitle: (l['options'] as List? ?? const []).isEmpty
+                        ? null
+                        : Text((l['options'] as List)
+                            .whereType<Map>()
+                            .map((op) => '${op['name']}')
+                            .join(', ')),
+                    trailing: Text(formatMoney((l['lineTotal'] as num).toInt(), currency)),
+                  ),
+                const Divider(),
+                ListTile(
+                  title: const Text('Total TTC'),
+                  trailing: Text(formatMoney((o['total'] as num).toInt(), currency),
+                      style: theme.textTheme.titleLarge),
+                ),
+                Text(
+                  'dont TVA : ${formatMoney((o['vatTotal'] as num? ?? 0).toInt(), currency)}',
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (onNewOrder != null) ...[
+                  const SizedBox(height: 24),
+                  OutlinedButton(
+                    onPressed: onNewOrder,
+                    child: const Text('Commander autre chose'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

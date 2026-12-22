@@ -163,6 +163,9 @@ service cloud.firestore {
       // ---------- Établissements ----------
       match /restaurants/{restaurantId} {
         allow read: if isSuperAdmin() || canAccessRestaurant(companyId, restaurantId);
+        // Le client qui scanne un QR code lit la fiche d'un établissement
+        // ouvert (nom, devise, TVA) ; il ne peut pas lister les établissements.
+        allow get: if resource.data.status == 'active';
 
         allow update: if canAccessRestaurant(companyId, restaurantId)
           && hasRole(['company_admin', 'owner', 'manager'])
@@ -176,7 +179,9 @@ service cloud.firestore {
 
         // ---------- Catalogue (Sprint 2) ----------
         match /categories/{categoryId} {
-          allow read: if canAccessRestaurant(companyId, restaurantId);
+          // Lecture publique des catégories visibles (menu QR code).
+          allow read: if canAccessRestaurant(companyId, restaurantId)
+            || resource.data.active == true;
           allow create, update: if canEditCatalog(companyId, restaurantId)
             && validCategory(companyId, restaurantId);
           allow delete: if canEditCatalog(companyId, restaurantId);
@@ -185,13 +190,24 @@ service cloud.firestore {
         // Les produits ne se suppriment pas (historique des commandes) :
         // on les passe en statut « inactive ».
         match /products/{productId} {
-          allow read: if canAccessRestaurant(companyId, restaurantId);
+          // Lecture publique des produits actifs (menu QR code).
+          allow read: if canAccessRestaurant(companyId, restaurantId)
+            || resource.data.status == 'active';
           allow create, update: if canEditCatalog(companyId, restaurantId)
             && validProduct(companyId, restaurantId);
           allow delete: if false;
         }
 
-        // Autres données opérationnelles (commandes, caisse...) :
+        // ---------- Commandes (Sprint 3) ----------
+        // Créées uniquement par la Cloud Function createOrder.
+        // Le client (connecté de façon anonyme) suit SA commande.
+        match /orders/{orderId} {
+          allow read: if canAccessRestaurant(companyId, restaurantId)
+            || (signedIn() && resource.data.customerUid == request.auth.uid);
+          allow write: if false;
+        }
+
+        // Autres données opérationnelles (compteurs, caisse...) :
         // lecture par l'équipe de l'établissement ; écriture ouverte
         // module par module dans les sprints suivants.
         match /{document=**} {

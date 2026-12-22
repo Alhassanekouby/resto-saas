@@ -1,4 +1,4 @@
-import { createCompanySchema, createRestaurantSchema, inviteEmployeeSchema } from '../src/domain/schemas';
+import { createCompanySchema, createRestaurantSchema, inviteEmployeeSchema, createOrderSchema } from '../src/domain/schemas';
 import { getCountry } from '../src/domain/countries';
 
 const guinea = {
@@ -61,5 +61,30 @@ describe('schéma invitation', () => {
   it('refuse le rôle super_admin', () => {
     const r = inviteEmployeeSchema.safeParse({ companyId: 'A', email: 'x@y.gn', firstName: 'X', lastName: 'Y', role: 'super_admin' });
     expect(r.success).toBe(false);
+  });
+});
+
+
+describe('schéma commande', () => {
+  const base = {
+    companyId: 'A', restaurantId: 'r1', channel: 'qr', orderType: 'dine_in', tableLabel: '12',
+    idempotencyKey: 'a1b2c3d4e5f6g7h8i9', items: [{ productId: 'riz', quantity: 1 }],
+  };
+  it('accepte une commande QR sur place avec table', () => {
+    expect(createOrderSchema.safeParse(base).success).toBe(true);
+  });
+  it('exige une table pour une commande sur place', () => {
+    const { tableLabel, ...noTable } = base;
+    expect(tableLabel).toBe('12');
+    expect(createOrderSchema.safeParse(noTable).success).toBe(false);
+  });
+  it('accepte une commande à emporter sans table', () => {
+    const { tableLabel, ...noTable } = base;
+    expect(tableLabel).toBeDefined();
+    expect(createOrderSchema.safeParse({ ...noTable, orderType: 'takeaway' }).success).toBe(true);
+  });
+  it('refuse une clé de commande trop courte et une quantité nulle', () => {
+    expect(createOrderSchema.safeParse({ ...base, idempotencyKey: 'abc' }).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...base, items: [{ productId: 'riz', quantity: 0 }] }).success).toBe(false);
   });
 });

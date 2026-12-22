@@ -67,3 +67,38 @@ export const inviteEmployeeSchema = z.object({
   restaurantIds: z.array(z.string().min(1)).max(50).default([]),
 });
 export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;
+
+export const ORDER_CHANNELS = ['qr', 'waiter', 'kiosk'] as const;
+
+export const createOrderSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  channel: z.enum(ORDER_CHANNELS),
+  orderType: z.enum(['dine_in', 'takeaway']),
+  tableLabel: z.string().trim().regex(/^[A-Za-z0-9 -]{1,12}$/, 'Table invalide').optional(),
+  customerName: z.string().trim().max(60).optional(),
+  note: z.string().trim().max(200).optional(),
+  /** Clé unique générée par l'application : un double clic ne crée pas deux commandes. */
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Clé de commande invalide'),
+  /** Total affiché au client ; s'il diffère du calcul serveur, la commande est refusée. */
+  expectedTotal: z.number().int().min(0).optional(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        quantity: z.number().int().min(1).max(99),
+        selections: z
+          .array(z.object({ group: z.string().max(60), choices: z.array(z.string().max(60)).max(20) }))
+          .max(20)
+          .default([]),
+        note: z.string().trim().max(140).optional(),
+      }),
+    )
+    .min(1, 'La commande est vide.')
+    .max(50),
+}).superRefine((d, ctx) => {
+  if (d.orderType === 'dine_in' && d.channel !== 'kiosk' && !d.tableLabel) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['tableLabel'], message: 'Numéro de table requis sur place.' });
+  }
+});
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;

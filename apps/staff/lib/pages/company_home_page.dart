@@ -3,9 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api.dart';
+import '../services/firebase_config.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
 import 'menu_page.dart';
+import 'waiter_page.dart';
 
 /// Espace de l'administrateur client et du propriétaire :
 /// établissements (F2) et employés (F3).
@@ -33,6 +35,10 @@ class CompanyHomePage extends StatelessWidget {
       (
         const Tab(icon: Icon(Icons.restaurant_menu), text: 'Menu'),
         MenuTab(session: session, company: _company),
+      ),
+      (
+        const Tab(icon: Icon(Icons.room_service), text: 'Prise de commande'),
+        WaiterTab(session: session, company: _company),
       ),
     ];
 
@@ -98,10 +104,47 @@ class _RestaurantsTab extends StatelessWidget {
                   title: Text('${d.data()['name']}'),
                   subtitle: Text(
                       '${d.data()['code']} · ${d.data()['address']} · ${d.data()['timezone']} · ${d.data()['currency']}'),
+                  trailing: IconButton(
+                    tooltip: 'Liens du menu client (QR code)',
+                    icon: const Icon(Icons.qr_code_2),
+                    onPressed: () => _showClientLinks(context, d.id),
+                  ),
                 ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Liens à encoder dans les QR codes (la génération des QR codes
+  /// imprimables arrive avec le plan de salle, Sprint 5).
+  Future<void> _showClientLinks(BuildContext context, String restaurantId) {
+    final base =
+        '${FirebaseConfig.clientAppUrl}/?c=${session.companyId}&r=$restaurantId';
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Menu client'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Table 1 (sur place) :'),
+              SelectableText('$base&t=1'),
+              const SizedBox(height: 12),
+              const Text('À emporter :'),
+              SelectableText(base),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK')),
+        ],
       ),
     );
   }

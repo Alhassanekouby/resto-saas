@@ -1,0 +1,164 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:resto_core/resto_core.dart';
+
+import '../services/session.dart';
+import '../widgets/accessible_restaurants.dart';
+
+/// C4 — Prise de commande par le serveur, avec le même moteur que le client.
+class WaiterTab extends StatefulWidget {
+  const WaiterTab({super.key, required this.session, required this.company});
+  final Session session;
+  final DocumentReference<Map<String, dynamic>> company;
+
+  @override
+  State<WaiterTab> createState() => _WaiterTabState();
+}
+
+class _WaiterTabState extends State<WaiterTab> {
+  String? _restaurantId;
+  String _orderType = 'dine_in';
+  final _table = TextEditingController();
+  String? _confirmedTable;
+
+  @override
+  void dispose() {
+    _table.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AccessibleRestaurants(
+      session: widget.session,
+      company: widget.company,
+      builder: (context, restaurants) {
+        if (restaurants.isEmpty) {
+          return const Center(child: Text('Aucun établissement accessible.'));
+        }
+        final restaurant = restaurants.firstWhere(
+          (r) => r.id == _restaurantId,
+          orElse: () => restaurants.first,
+        );
+        final ready = _orderType == 'takeaway' || _confirmedTable != null;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (restaurants.length > 1)
+                    SizedBox(
+                      width: 260,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: restaurant.id,
+                        decoration: const InputDecoration(labelText: 'Établissement'),
+                        items: [
+                          for (final r in restaurants)
+                            DropdownMenuItem(
+                                value: r.id, child: Text('${r.data()?['name']}')),
+                        ],
+                        onChanged: (id) => setState(() => _restaurantId = id),
+                      ),
+                    ),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'dine_in', label: Text('Sur place')),
+                      ButtonSegment(value: 'takeaway', label: Text('À emporter')),
+                    ],
+                    selected: {_orderType},
+                    onSelectionChanged: (s) => setState(() {
+                      _orderType = s.first;
+                      _confirmedTable = null;
+                    }),
+                  ),
+                  if (_orderType == 'dine_in')
+                    SizedBox(
+                      width: 140,
+                      child: TextField(
+                        controller: _table,
+                        decoration: const InputDecoration(labelText: 'N° de table'),
+                        onSubmitted: (_) => _confirmTable(),
+                      ),
+                    ),
+                  if (_orderType == 'dine_in')
+                    FilledButton.tonal(
+                      onPressed: _confirmTable,
+                      child: Text(_confirmedTable == null
+                          ? 'Ouvrir la table'
+                          : 'Table $_confirmedTable ✓'),
+                    ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: !ready
+                  ? const Center(child: Text('Saisissez le numéro de table.'))
+                  : OrderingView(
+                      key: ValueKey('${restaurant.id}/$_orderType/$_confirmedTable'),
+                      restaurantRef: restaurant.reference,
+                      channel: 'waiter',
+                      orderType: _orderType,
+                      tableLabel: _orderType == 'dine_in' ? _confirmedTable : null,
+                      askCustomerName: _orderType == 'takeaway',
+                      onOrderPlaced: (result) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text('Commande n° ${result.displayNumber} envoyée en cuisine.'),
+                        ));
+                        setState(() {
+                          _confirmedTable = null;
+                          _table.clear();
+                        });
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _confirmTable() {
+    final value = _table.text.trim();
+    if (!RegExp(r'^[A-Za-z0-9 -]{1,12}$').hasMatch(value)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Numéro de table invalide (12 caractères maximum).')),
+      );
+      return;
+    }
+    setState(() => _confirmedTable = value);
+  }
+}
+
+/// Écran du serveur et du caissier : uniquement la prise de commande.
+class WaiterPage extends StatelessWidget {
+  const WaiterPage({super.key, required this.session});
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final company =
+        FirebaseFirestore.instance.collection('companies').doc(session.companyId);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Prise de commande'),
+        actions: [
+          Center(child: Text('${session.user.email} · ${roleLabels[session.role] ?? ''}')),
+          IconButton(
+            tooltip: 'Se déconnecter',
+            icon: const Icon(Icons.logout),
+            onPressed: () => FirebaseAuth.instance.signOut(),
+          ),
+        ],
+      ),
+      body: WaiterTab(session: session, company: company),
+    );
+  }
+}

@@ -15,6 +15,11 @@ class FirebaseConfig {
 
   static const String functionsRegion = 'europe-west1';
 
+  /// Adresse de l'application client (menu QR code).
+  static const String clientAppUrl = String.fromEnvironment(
+      'CLIENT_APP_URL',
+      defaultValue: 'http://localhost:5050');
+
   static const FirebaseOptions options = FirebaseOptions(
     apiKey: 'demo-api-key',
     appId: '1:000000000000:web:0000000000000000',

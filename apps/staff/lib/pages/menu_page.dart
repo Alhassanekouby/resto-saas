@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/catalog.dart';
 import '../services/money.dart';
 import '../services/session.dart';
+import '../widgets/accessible_restaurants.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/product_dialog.dart';
 
@@ -17,30 +18,11 @@ class MenuTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Administrateur et propriétaire : tous les établissements.
-    if (session.canManageCompany) {
-      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: company.collection('restaurants').orderBy('name').snapshots(),
-        builder: (context, s) {
-          if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
-          if (!s.hasData) return const Center(child: CircularProgressIndicator());
-          return _MenuEditor(session: session, restaurants: s.data!.docs);
-        },
-      );
-    }
-    // Gérant : uniquement ses établissements, lus un par un.
-    return FutureBuilder<List<Doc>>(
-      future: Future.wait([
-        for (final id in session.restaurantIds)
-          company.collection('restaurants').doc(id).get(),
-      ]),
-      builder: (context, s) {
-        if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        return _MenuEditor(
-            session: session,
-            restaurants: s.data!.where((d) => d.exists).toList());
-      },
+    return AccessibleRestaurants(
+      session: session,
+      company: company,
+      builder: (context, restaurants) =>
+          _MenuEditor(session: session, restaurants: restaurants),
     );
   }
 }

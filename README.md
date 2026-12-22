@@ -15,6 +15,11 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF)
 | Paramètres par pays (Guinée, Sénégal) | `functions/src/domain/countries.ts` | Note de conformité |
 | Premier super administrateur | `functions/scripts/set-super-admin.ts` | F1 |
 | **Sprint 2** — Règles et tests du catalogue | `firestore.rules`, `tests/rules/catalog.rules.test.ts` | M1, M2, scénario 4 |
+| **Sprint 3** — Création de commande (recalcul serveur, numéro, anti-doublon) | `functions/src/handlers/createOrder.ts`, `functions/src/domain/orders.ts` | C1 à C4 |
+| **Sprint 3** — Menu public et suivi de commande (règles + tests) | `firestore.rules`, `tests/rules/ordering.rules.test.ts` | Scénarios 6 et 7 |
+| **Sprint 3** — Paquet partagé (panier, écran de commande, suivi) | `packages/core` | C1 à C4 |
+| **Sprint 3** — Application client (QR code) | `apps/client_web` | C1 à C3 |
+| **Sprint 3** — Prise de commande serveur | `apps/staff/lib/pages/waiter_page.dart` | C4 |
 | **Sprint 2** — Onglet Menu (catégories, produits, options, disponibilité) | `apps/staff/lib/pages/menu_page.dart`, `apps/staff/lib/widgets/product_dialog.dart` | M1, M2 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).
@@ -63,6 +68,17 @@ npm --prefix functions run set-super-admin -- admin@test.sn MotDePasse123
 cd apps/staff
 flutter run -d chrome
 ```
+
+Application client (menu QR code), dans un troisième onglet :
+
+```bash
+cd apps/client_web
+flutter run -d chrome --web-port 5050
+```
+
+Ouvrez ensuite le lien affiché par le bouton QR d'un établissement
+(onglet Établissements du back-office), par exemple
+`http://localhost:5050/?c=<entreprise>&r=<établissement>&t=1`.
 
 Interface des émulateurs : http://127.0.0.1:4000 (utilisateurs, données, journaux).
 
