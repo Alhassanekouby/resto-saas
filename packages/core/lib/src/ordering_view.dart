@@ -402,7 +402,7 @@ class _ProductOptionsDialogState extends State<_ProductOptionsDialog> {
   }
 
   int get _total =>
-      (widget.product.effectivePrice + _options.fold(0, (s, o) => s + o.price)) * _quantity;
+      (widget.product.effectivePrice + _options.fold<int>(0, (s, o) => s + o.price)) * _quantity;
 
   void _toggle(OptionGroup g, String name) {
     setState(() {

@@ -73,7 +73,7 @@ class CartLine {
   final String? note;
 
   int get unitPrice =>
-      product.effectivePrice + options.fold(0, (sum, o) => sum + o.price);
+      product.effectivePrice + options.fold<int>(0, (sum, o) => sum + o.price);
   int get lineTotal => unitPrice * quantity;
 
   /// Même produit, mêmes options, même note : les lignes se regroupent.
@@ -107,8 +107,8 @@ class Cart extends ChangeNotifier {
 
   List<CartLine> get lines => List.unmodifiable(_lines);
   bool get isEmpty => _lines.isEmpty;
-  int get total => _lines.fold(0, (sum, l) => sum + l.lineTotal);
-  int get itemCount => _lines.fold(0, (sum, l) => sum + l.quantity);
+  int get total => _lines.fold<int>(0, (sum, l) => sum + l.lineTotal);
+  int get itemCount => _lines.fold<int>(0, (sum, l) => sum + l.quantity);
 
   /// Clé unique de la commande en cours : renvoyer deux fois la même
   /// commande (double clic, réseau lent) ne crée pas de doublon.
