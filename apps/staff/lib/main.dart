@@ -1,0 +1,25 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+
+import 'app.dart';
+import 'services/firebase_config.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(options: FirebaseConfig.options);
+
+  if (FirebaseConfig.useEmulators) {
+    // Les émulateurs écoutent sur 127.0.0.1 (pas "localhost", qui peut
+    // pointer vers ::1 sur macOS).
+    await FirebaseAuth.instance.useAuthEmulator('127.0.0.1', 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator('127.0.0.1', 8080);
+    FirebaseFunctions.instanceFor(region: FirebaseConfig.functionsRegion)
+        .useFunctionsEmulator('127.0.0.1', 5001);
+  }
+
+  runApp(const StaffApp());
+}

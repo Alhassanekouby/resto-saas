@@ -1,29 +1,37 @@
 /**
- * Donne le rôle super_admin à un compte existant.
+ * Crée (ou met à jour) le compte super administrateur.
  *
- * Usage (émulateur) :
- *   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
- *   GCLOUD_PROJECT=resto-saas-dev npm run set-super-admin -- ton.email@exemple.com
+ * Usage, pendant que les émulateurs tournent :
+ *   npm --prefix functions run set-super-admin -- ton.email@exemple.com MotDePasseDeTest
  *
- * En production, ce script se lance UNE fois, depuis le poste de l'éditeur,
- * avec des identifiants administrateur qui ne sont jamais versionnés.
+ * Le mot de passe n'est accepté QUE dans l'émulateur. En production,
+ * le compte se crée sans mot de passe et l'éditeur définit le sien
+ * par le lien de réinitialisation.
  */
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
 async function main(): Promise<void> {
-  const email = process.argv[2];
+  const [email, password] = process.argv.slice(2);
   if (!email) {
-    console.error('Indiquez une adresse e-mail : npm run set-super-admin -- email@exemple.com');
+    console.error('Usage : npm --prefix functions run set-super-admin -- email@exemple.com [motDePasse]');
     process.exit(1);
   }
-  initializeApp({ projectId: process.env.GCLOUD_PROJECT });
+  const onEmulator = Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST);
+  if (password && !onEmulator) {
+    console.error('Refusé : un mot de passe ne peut être défini par script que dans l\'émulateur.');
+    process.exit(1);
+  }
+
+  initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'demo-resto-saas' });
   const auth = getAuth();
+
   let user;
   try {
     user = await auth.getUserByEmail(email);
+    if (password) await auth.updateUser(user.uid, { password });
   } catch {
-    user = await auth.createUser({ email, emailVerified: false });
+    user = await auth.createUser({ email, password, emailVerified: true });
     console.log(`Compte créé pour ${email}.`);
   }
   await auth.setCustomUserClaims(user.uid, { role: 'super_admin' });

@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "resto-saas-dev"
+    "default": "demo-resto-saas",
+    "dev": "resto-saas-dev"
   }
 }

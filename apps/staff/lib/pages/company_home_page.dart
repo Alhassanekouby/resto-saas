@@ -1,0 +1,298 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+import '../services/api.dart';
+import '../services/session.dart';
+import '../widgets/form_dialog.dart';
+
+/// Espace de l'administrateur client et du propriétaire :
+/// établissements (F2) et employés (F3).
+class CompanyHomePage extends StatelessWidget {
+  const CompanyHomePage({super.key, required this.session});
+  final Session session;
+
+  DocumentReference<Map<String, dynamic>> get _company =>
+      FirebaseFirestore.instance.collection('companies').doc(session.companyId);
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: _company.snapshots(),
+            builder: (context, s) =>
+                Text('${s.data?.data()?['commercialName'] ?? 'Mon entreprise'}'),
+          ),
+          actions: [
+            Center(
+                child: Text(
+                    '${session.user.email} · ${roleLabels[session.role] ?? ''}')),
+            IconButton(
+              tooltip: 'Se déconnecter',
+              icon: const Icon(Icons.logout),
+              onPressed: () => FirebaseAuth.instance.signOut(),
+            ),
+          ],
+          bottom: const TabBar(tabs: [
+            Tab(icon: Icon(Icons.storefront), text: 'Établissements'),
+            Tab(icon: Icon(Icons.groups), text: 'Employés'),
+          ]),
+        ),
+        body: TabBarView(children: [
+          _RestaurantsTab(session: session, company: _company),
+          _EmployeesTab(session: session, company: _company),
+        ]),
+      ),
+    );
+  }
+}
+
+class _RestaurantsTab extends StatelessWidget {
+  const _RestaurantsTab({required this.session, required this.company});
+  final Session session;
+  final DocumentReference<Map<String, dynamic>> company;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _create(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Nouvel établissement'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: company.collection('restaurants').orderBy('name').snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Erreur : ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final docs = snapshot.data!.docs;
+          if (docs.isEmpty) {
+            return const Center(child: Text('Aucun établissement.'));
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final d in docs)
+                ListTile(
+                  leading: const Icon(Icons.restaurant),
+                  title: Text('${d.data()['name']}'),
+                  subtitle: Text(
+                      '${d.data()['code']} · ${d.data()['address']} · ${d.data()['timezone']} · ${d.data()['currency']}'),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _create(BuildContext context) async {
+    final name = TextEditingController();
+    final code = TextEditingController();
+    final address = TextEditingController();
+    final phone = TextEditingController();
+    final email = TextEditingController();
+    final cuisine = TextEditingController();
+    final capacity = TextEditingController();
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => FormDialog(
+        title: 'Nouvel établissement',
+        submitLabel: 'Créer',
+        fieldsBuilder: (_) => [
+          requiredField(name, 'Nom du restaurant'),
+          requiredField(code, 'Code établissement', hint: 'ex. DKR-01'),
+          requiredField(address, 'Adresse', minLength: 5),
+          requiredField(phone, 'Téléphone', minLength: 6,
+              keyboardType: TextInputType.phone),
+          requiredField(email, 'E-mail (facultatif)',
+              optional: true, keyboardType: TextInputType.emailAddress),
+          requiredField(cuisine, 'Type de restauration (facultatif)',
+              optional: true),
+          TextFormField(
+            controller: capacity,
+            decoration:
+                const InputDecoration(labelText: 'Capacité (places, facultatif)'),
+            keyboardType: TextInputType.number,
+            validator: (v) => (v == null || v.isEmpty || int.tryParse(v) != null)
+                ? null
+                : 'Nombre entier attendu',
+          ),
+        ],
+        onSubmit: () => Api.instance.createRestaurant({
+          'companyId': session.companyId,
+          'name': name.text,
+          'code': code.text,
+          'address': address.text,
+          'phone': phone.text,
+          if (email.text.trim().isNotEmpty) 'email': email.text,
+          if (cuisine.text.trim().isNotEmpty) 'cuisineType': cuisine.text,
+          if (capacity.text.trim().isNotEmpty)
+            'capacity': int.parse(capacity.text.trim()),
+        }),
+      ),
+    );
+
+    if (result != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Établissement créé.')));
+    }
+  }
+}
+
+class _EmployeesTab extends StatelessWidget {
+  const _EmployeesTab({required this.session, required this.company});
+  final Session session;
+  final DocumentReference<Map<String, dynamic>> company;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _invite(context),
+        icon: const Icon(Icons.person_add),
+        label: const Text('Inviter un employé'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: company.collection('employees').orderBy('lastName').snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('Erreur : ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final docs = snapshot.data!.docs;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final d in docs)
+                ListTile(
+                  leading: const Icon(Icons.person),
+                  title: Text('${d.data()['firstName']} ${d.data()['lastName']}'),
+                  subtitle: Text(
+                      '${d.data()['email']} · ${roleLabels[d.data()['role']] ?? d.data()['role']}'),
+                  trailing: Chip(label: Text('${d.data()['status']}')),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _invite(BuildContext context) async {
+    final restaurants = await company.collection('restaurants').orderBy('name').get();
+    if (!context.mounted) return;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _InviteDialog(
+        companyId: session.companyId!,
+        callerRole: session.role ?? '',
+        restaurants: restaurants.docs,
+      ),
+    );
+
+    if (result != null && context.mounted) {
+      await showInvitationLink(
+          context, 'Employé invité', result['invitationLink']);
+    }
+  }
+}
+
+class _InviteDialog extends StatefulWidget {
+  const _InviteDialog({
+    required this.companyId,
+    required this.callerRole,
+    required this.restaurants,
+  });
+
+  final String companyId;
+  final String callerRole;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> restaurants;
+
+  @override
+  State<_InviteDialog> createState() => _InviteDialogState();
+}
+
+class _InviteDialogState extends State<_InviteDialog> {
+  final _first = TextEditingController();
+  final _last = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final Set<String> _selected = {};
+  late String _role = _roles.last;
+
+  /// Rôles que l'appelant a le droit d'attribuer (vérifié aussi côté serveur).
+  List<String> get _roles => widget.callerRole == 'company_admin'
+      ? const ['company_admin', 'owner', 'manager', 'server', 'cook', 'cashier']
+      : const ['owner', 'manager', 'server', 'cook', 'cashier'];
+
+  bool get _needsRestaurants =>
+      _role != 'company_admin' && _role != 'owner';
+
+  @override
+  Widget build(BuildContext context) {
+    return FormDialog(
+      title: 'Inviter un employé',
+      submitLabel: 'Inviter',
+      fieldsBuilder: (_) => [
+        requiredField(_first, 'Prénom', minLength: 1),
+        requiredField(_last, 'Nom', minLength: 1),
+        requiredField(_email, 'E-mail', keyboardType: TextInputType.emailAddress),
+        requiredField(_phone, 'Téléphone (facultatif)',
+            optional: true, minLength: 6, keyboardType: TextInputType.phone),
+        DropdownButtonFormField<String>(
+          initialValue: _role,
+          decoration: const InputDecoration(labelText: 'Rôle'),
+          items: [
+            for (final r in _roles)
+              DropdownMenuItem(value: r, child: Text(roleLabels[r] ?? r)),
+          ],
+          onChanged: (r) => setState(() => _role = r ?? _role),
+        ),
+        if (_needsRestaurants) ...[
+          const Text('Établissements autorisés'),
+          if (widget.restaurants.isEmpty)
+            const Text('Créez d\'abord un établissement.'),
+          for (final r in widget.restaurants)
+            CheckboxListTile(
+              dense: true,
+              value: _selected.contains(r.id),
+              title: Text('${r.data()['name']} (${r.data()['code']})'),
+              onChanged: (v) => setState(() {
+                if (v == true) {
+                  _selected.add(r.id);
+                } else {
+                  _selected.remove(r.id);
+                }
+              }),
+            ),
+        ],
+      ],
+      onSubmit: () {
+        if (_needsRestaurants && _selected.isEmpty) {
+          throw ApiException('Choisissez au moins un établissement.');
+        }
+        return Api.instance.inviteEmployee({
+          'companyId': widget.companyId,
+          'firstName': _first.text,
+          'lastName': _last.text,
+          'email': _email.text,
+          if (_phone.text.trim().isNotEmpty) 'phone': _phone.text,
+          'role': _role,
+          'restaurantIds': _needsRestaurants ? _selected.toList() : <String>[],
+        });
+      },
+    );
+  }
+}

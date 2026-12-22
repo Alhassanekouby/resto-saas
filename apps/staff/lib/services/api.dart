@@ -1,0 +1,48 @@
+import 'package:cloud_functions/cloud_functions.dart';
+
+import 'firebase_config.dart';
+
+/// Erreur lisible renvoyée par une Cloud Function.
+class ApiException implements Exception {
+  ApiException(this.message, [this.details = const []]);
+  final String message;
+  final List<String> details;
+
+  @override
+  String toString() =>
+      details.isEmpty ? message : '$message\n• ${details.join('\n• ')}';
+}
+
+/// Appels aux Cloud Functions : toutes les écritures sensibles passent ici.
+class Api {
+  Api._();
+  static final Api instance = Api._();
+
+  final FirebaseFunctions _functions =
+      FirebaseFunctions.instanceFor(region: FirebaseConfig.functionsRegion);
+
+  Future<Map<String, dynamic>> _call(
+      String name, Map<String, dynamic> data) async {
+    try {
+      final result = await _functions.httpsCallable(name).call(data);
+      final raw = result.data;
+      return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    } on FirebaseFunctionsException catch (e) {
+      final details = <String>[];
+      final d = e.details;
+      if (d is Map && d['details'] is List) {
+        details.addAll((d['details'] as List).map((x) => x.toString()));
+      }
+      throw ApiException(e.message ?? 'Erreur inconnue (${e.code}).', details);
+    }
+  }
+
+  Future<Map<String, dynamic>> createCompany(Map<String, dynamic> data) =>
+      _call('createCompany', data);
+
+  Future<Map<String, dynamic>> createRestaurant(Map<String, dynamic> data) =>
+      _call('createRestaurant', data);
+
+  Future<Map<String, dynamic>> inviteEmployee(Map<String, dynamic> data) =>
+      _call('inviteEmployee', data);
+}

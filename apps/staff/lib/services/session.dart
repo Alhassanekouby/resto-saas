@@ -1,0 +1,44 @@
+import 'package:firebase_auth/firebase_auth.dart';
+
+/// Ce que l'application sait de l'utilisateur connecté,
+/// lu dans les custom claims posés par les Cloud Functions.
+class Session {
+  Session({
+    required this.user,
+    required this.role,
+    this.companyId,
+    this.restaurantIds = const [],
+  });
+
+  final User user;
+  final String? role;
+  final String? companyId;
+  final List<String> restaurantIds;
+
+  bool get isSuperAdmin => role == 'super_admin';
+  bool get canManageCompany => role == 'company_admin' || role == 'owner';
+
+  static Future<Session> load(User user) async {
+    // true = force le rafraîchissement, pour récupérer un rôle tout juste attribué.
+    final token = await user.getIdTokenResult(true);
+    final claims = token.claims ?? const <String, dynamic>{};
+    final ids = claims['restaurantIds'];
+    return Session(
+      user: user,
+      role: claims['role'] as String?,
+      companyId: claims['companyId'] as String?,
+      restaurantIds: ids is List ? ids.whereType<String>().toList() : const [],
+    );
+  }
+}
+
+/// Libellés des rôles affichés à l'écran.
+const Map<String, String> roleLabels = {
+  'super_admin': 'Super administrateur',
+  'company_admin': 'Administrateur',
+  'owner': 'Propriétaire',
+  'manager': 'Gérant',
+  'server': 'Serveur',
+  'cook': 'Cuisinier',
+  'cashier': 'Caissier',
+};

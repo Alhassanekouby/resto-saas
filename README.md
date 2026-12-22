@@ -15,38 +15,56 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Sénégal (franc CFA, XOF).
 | Paramètres fiscaux du Sénégal | `functions/src/domain/countries.ts` | Note de conformité |
 | Premier super administrateur | `functions/scripts/set-super-admin.ts` | F1 |
 
-Les applications Flutter arrivent dans la suite du Sprint 1 (`apps/` et `packages/`).
+Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).
 
-## Prérequis (Mac)
+## Prérequis (Mac Intel ou Apple)
 
-- Node.js 22
-- **Java JDK 25 ou plus** (exigé par les émulateurs Firebase récents)
-- Firebase CLI (`firebase --version`)
+- Node.js 22 ou plus
+- Java JDK 25 ou plus (exigé par les émulateurs Firebase)
+- Firebase CLI 16
+- Flutter (canal stable) avec Chrome
 
-## Commandes
+## Tests
 
 Toutes les commandes se lancent depuis le dossier `resto-saas`.
 
 ```bash
-# 1. Installer les dépendances (une seule fois)
+# Dépendances (une seule fois)
 npm --prefix functions install
 npm --prefix tests/rules install
 
-# 2. Tests des règles métier (rapides, sans émulateur)
+# Règles métier (sans émulateur)
 npm --prefix functions test
+```
 
-# 3. Tests des règles de sécurité Firestore (avec l'émulateur)
-firebase emulators:exec --only firestore "npm --prefix tests/rules test"
+Tests de sécurité Firestore, en **deux onglets** du Terminal :
 
-# 4. Lancer tous les émulateurs (interface sur http://localhost:4000)
+```bash
+# Onglet 1 : laisser tourner
+firebase emulators:start --only firestore
+
+# Onglet 2 (Cmd + T)
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npm --prefix tests/rules test
+```
+
+## Lancer le back-office en local
+
+```bash
+# Onglet 1 : compiler les fonctions puis démarrer tous les émulateurs
 npm --prefix functions run build
 firebase emulators:start
 
-# 5. Dans un second terminal, pendant que les émulateurs tournent :
-#    créer le premier super administrateur
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
-GCLOUD_PROJECT=resto-saas-dev npm --prefix functions run set-super-admin -- ton.email@exemple.com
+# Onglet 2 : créer le super administrateur de test (une fois par session d'émulateurs)
+npm --prefix functions run set-super-admin -- admin@test.sn MotDePasse123
+
+# Onglet 2 : lancer l'application dans Chrome
+cd apps/staff
+flutter run -d chrome
 ```
+
+Interface des émulateurs : http://127.0.0.1:4000 (utilisateurs, données, journaux).
+
+Le projet `demo-resto-saas` est un projet local : rien n'est envoyé sur Internet.
 
 ## Règles d'or
 
