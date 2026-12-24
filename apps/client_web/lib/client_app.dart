@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
 /// Application client ouverte par le QR code de la table :
-///   https://…/?c=<entreprise>&r=<établissement>&t=<table>
+///   `https://…/?c=<entreprise>&r=<établissement>&t=<table>`
 /// Sans paramètre t, la commande est « à emporter ».
 class ClientApp extends StatelessWidget {
   const ClientApp({super.key, required this.params});
