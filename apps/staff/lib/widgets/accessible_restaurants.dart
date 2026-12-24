@@ -45,7 +45,7 @@ class _AccessibleRestaurantsState extends State<AccessibleRestaurants> {
         builder: (context, s) {
           if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
           if (!s.hasData) return const Center(child: CircularProgressIndicator());
-          return widget.builder(context, s.data!.docs);
+          return widget.builder(context, <RestaurantDoc>[...s.data!.docs]);
         },
       );
     }

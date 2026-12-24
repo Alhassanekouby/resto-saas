@@ -37,10 +37,10 @@ class _WaiterTabState extends State<WaiterTab> {
         if (restaurants.isEmpty) {
           return const Center(child: Text('Aucun établissement accessible.'));
         }
-        final restaurant = restaurants.firstWhere(
-          (r) => r.id == _restaurantId,
-          orElse: () => restaurants.first,
-        );
+        var restaurant = restaurants.first;
+        for (final r in restaurants) {
+          if (r.id == _restaurantId) restaurant = r;
+        }
         final ready = _orderType == 'takeaway' || _confirmedTable != null;
 
         return Column(
