@@ -5,7 +5,8 @@ import { UserClaims } from '../domain/roles';
 export interface AuditEntry {
   companyId: string;
   action: string;
-  actor: { uid: string; claims: UserClaims };
+  /** claims absents = action du système (ex. notification du prestataire). */
+  actor: { uid: string; claims?: UserClaims };
   targetType: string;
   targetId: string;
   details?: Record<string, unknown>;
@@ -19,7 +20,7 @@ export function writeAudit(writer: WriteBatch | Transaction, entry: AuditEntry):
     companyId: entry.companyId,
     action: entry.action,
     actorUid: entry.actor.uid,
-    actorRole: entry.actor.claims.role,
+    actorRole: entry.actor.claims?.role ?? 'system',
     targetType: entry.targetType,
     targetId: entry.targetId,
     details: entry.details ?? {},

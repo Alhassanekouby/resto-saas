@@ -1,0 +1,123 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
+import 'package:web/web.dart' as web;
+
+import 'cashier_page.dart' show paymentMethodLabels;
+
+int _int(Object? v) => v is num ? v.toInt() : 0;
+
+/// $2 — Ticket de caisse, tel qu'émis par le serveur (contenu figé).
+class ReceiptPage extends StatelessWidget {
+  const ReceiptPage({super.key, required this.receiptRef});
+  final DocumentReference<Map<String, dynamic>> receiptRef;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Ticket de caisse'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => web.window.print(),
+            icon: const Icon(Icons.print),
+            label: const Text('Imprimer'),
+          ),
+        ],
+      ),
+      body: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        future: receiptRef.get(),
+        builder: (context, s) {
+          if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+          final r = s.data?.data();
+          if (r == null) {
+            return Center(
+                child: s.hasData
+                    ? const Text('Ticket introuvable.')
+                    : const CircularProgressIndicator());
+          }
+          final seller = Map<String, dynamic>.from((r['seller'] as Map?) ?? const {});
+          final currency = (r['currency'] as String?) ?? '';
+          String m(Object? v) => formatMoney(_int(v), currency);
+          final mono = Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(fontFamily: 'monospace', height: 1.4);
+
+          Widget row(String left, String right, {bool bold = false}) => Row(children: [
+                Expanded(child: Text(left, style: mono)),
+                Text(right,
+                    style: bold ? mono?.copyWith(fontWeight: FontWeight.bold) : mono),
+              ]);
+
+          return Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Container(
+                width: 360,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: Colors.black26),
+                ),
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(color: Colors.black),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('${seller['commercialName'] ?? seller['legalName']}',
+                          textAlign: TextAlign.center,
+                          style: mono?.copyWith(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text('${seller['legalName']}', textAlign: TextAlign.center, style: mono),
+                      Text('${seller['establishment']}', textAlign: TextAlign.center, style: mono),
+                      if (seller['address'] != null)
+                        Text('${seller['address']}', textAlign: TextAlign.center, style: mono),
+                      if (seller['phone'] != null)
+                        Text('Tél. ${seller['phone']}', textAlign: TextAlign.center, style: mono),
+                      Text('${seller['taxIdLabel']} : ${seller['taxId']}',
+                          textAlign: TextAlign.center, style: mono),
+                      Text('RCCM : ${seller['rccm']}', textAlign: TextAlign.center, style: mono),
+                      const Divider(color: Colors.black54),
+                      row('Ticket n°', '${r['number']}', bold: true),
+                      row('Date', _date('${r['issuedAt']}')),
+                      row('Commande', 'n° ${r['orderNumber']}'),
+                      if (r['tableLabel'] != null) row('Table', '${r['tableLabel']}'),
+                      const Divider(color: Colors.black54),
+                      for (final l in (r['lines'] as List? ?? const [])) ...[
+                        row('${(l as Map)['quantity']} × ${l['name']}', m(l['lineTotal'])),
+                        for (final opt in (l['options'] as List? ?? const []))
+                          Text('   + $opt', style: mono),
+                      ],
+                      const Divider(color: Colors.black54),
+                      for (final v in (r['vatBreakdown'] as List? ?? const []))
+                        row(
+                          'TVA ${(_int((v as Map)['basisPoints']) / 100).toStringAsFixed(_int(v['basisPoints']) % 100 == 0 ? 0 : 2)} % sur ${m(v['base'])}',
+                          m(v['vat']),
+                        ),
+                      row('Total TVA', m(r['vatTotal'])),
+                      row('TOTAL TTC', m(r['total']), bold: true),
+                      const Divider(color: Colors.black54),
+                      for (final p in (r['payments'] as List? ?? const []))
+                        row(paymentMethodLabels[(p as Map)['method']] ?? '${p['method']}',
+                            m(p['amount'])),
+                      if (_int(r['change']) > 0) row('Monnaie rendue', m(r['change'])),
+                      const SizedBox(height: 12),
+                      Text('Merci de votre visite !', textAlign: TextAlign.center, style: mono),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  static String _date(String iso) {
+    final d = DateTime.tryParse(iso)?.toLocal();
+    if (d == null) return iso;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+  }
+}

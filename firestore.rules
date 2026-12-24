@@ -247,6 +247,37 @@ service cloud.firestore {
           allow write: if false;
         }
 
+        // ---------- Paiements et caisse (Sprint 6) ----------
+        // Écrits uniquement par les Cloud Functions ; jamais de donnée
+        // de carte. Lecture réservée à ceux qui tiennent la caisse.
+        function canSeeCash(companyId, restaurantId) {
+          return canAccessRestaurant(companyId, restaurantId)
+            && hasRole(['company_admin', 'owner', 'manager', 'cashier']);
+        }
+        match /payments/{paymentId} {
+          allow read: if canSeeCash(companyId, restaurantId);
+          allow write: if false;
+        }
+        match /refunds/{refundId} {
+          allow read: if canSeeCash(companyId, restaurantId);
+          allow write: if false;
+        }
+        // Une session clôturée est définitive : aucune écriture client.
+        match /cash_sessions/{sessionId} {
+          allow read: if canSeeCash(companyId, restaurantId);
+          allow write: if false;
+        }
+        match /cash_state/{docId} {
+          allow read: if canSeeCash(companyId, restaurantId);
+          allow write: if false;
+        }
+        // Ticket figé : la caisse, ou le client qui a passé la commande.
+        match /receipts/{orderId} {
+          allow read: if canSeeCash(companyId, restaurantId)
+            || (signedIn() && get(/databases/$(database)/documents/companies/$(companyId)/restaurants/$(restaurantId)/orders/$(orderId)).data.customerUid == request.auth.uid);
+          allow write: if false;
+        }
+
         // Autres données opérationnelles (compteurs, caisse...) :
         // lecture par l'équipe de l'établissement ; écriture ouverte
         // module par module dans les sprints suivants.

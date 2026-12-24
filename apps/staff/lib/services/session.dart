@@ -20,6 +20,12 @@ class Session {
   bool get isManager => role == 'manager';
   bool get canEditCatalog => canManageCompany || isManager;
 
+  /// Encaisser, ouvrir et clôturer la caisse.
+  bool get canCash => canEditCatalog || role == 'cashier';
+
+  /// Rembourser et annuler une commande en préparation : responsables seulement.
+  bool get canRefund => canEditCatalog;
+
   static Future<Session> load(User user) async {
     // true = force le rafraîchissement, pour récupérer un rôle tout juste attribué.
     final token = await user.getIdTokenResult(true);

@@ -71,4 +71,28 @@ class Api {
         'taskId': taskId,
         'action': action,
       });
+
+  // ---------- Sprint 6 — Caisse et paiements ----------
+
+  Future<Map<String, dynamic>> openCashSession(Map<String, dynamic> data) =>
+      _call('openCashSession', data);
+
+  Future<Map<String, dynamic>> closeCashSession(Map<String, dynamic> data) =>
+      _call('closeCashSession', data);
+
+  Future<Map<String, dynamic>> recordCashPayment(Map<String, dynamic> data) =>
+      _call('recordCashPayment', data);
+
+  Future<Map<String, dynamic>> initiateMobilePayment(Map<String, dynamic> data) =>
+      _call('initiateMobilePayment', data);
+
+  /// Émulateur uniquement : joue le rôle d'Orange Money / MTN MoMo.
+  Future<Map<String, dynamic>> simulateMobilePayment(Map<String, dynamic> data) =>
+      _call('simulateMobilePayment', data);
+
+  Future<Map<String, dynamic>> cancelOrder(Map<String, dynamic> data) =>
+      _call('cancelOrder', data);
+
+  Future<Map<String, dynamic>> refundPayment(Map<String, dynamic> data) =>
+      _call('refundPayment', data);
 }

@@ -27,6 +27,10 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF)
 | **Sprint 5** — Règles et tests (écran public, plan de salle) | `firestore.rules`, `tests/rules/floor.rules.test.ts` | P1, T1 |
 | **Sprint 5** — Écran public (`?mode=display`) | `apps/client_web/lib/display_page.dart` | P1 |
 | **Sprint 5** — Plan de salle, commandes prêtes, QR codes imprimables | `apps/staff/lib/pages/floor_page.dart`, `apps/staff/lib/pages/qr_sheet_page.dart` | T1 |
+| **Sprint 6** — Paiements, caisse, ticket, annulation, remboursement | `functions/src/domain/payments.ts`, `receipt.ts`, `cancellation.ts`, `functions/src/handlers/payments.ts`, `cashSession.ts`, `cancelOrder.ts`, `refundPayment.ts` | $1 à $4, scénarios 12, 13, 19, 20, 21, 23 |
+| **Sprint 6** — Prestataire mobile money simulé (webhook signé HMAC) | `functions/src/payments/provider.ts` | $1 |
+| **Sprint 6** — Règles et tests (paiements, caisse, tickets) | `firestore.rules`, `tests/rules/payments.rules.test.ts` | $1 à $4 |
+| **Sprint 6** — Écran caisse et ticket imprimable | `apps/staff/lib/pages/cashier_page.dart`, `apps/staff/lib/pages/receipt_page.dart` | $2, $3 |
 | **Sprint 2** — Onglet Menu (catégories, produits, options, disponibilité) | `apps/staff/lib/pages/menu_page.dart`, `apps/staff/lib/widgets/product_dialog.dart` | M1, M2 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).
@@ -97,3 +101,14 @@ Le projet `demo-resto-saas` est un projet local : rien n'est envoyé sur Interne
 2. Une modification de `firestore.rules` doit garder tous les tests au vert.
 3. Les montants sont des entiers en francs CFA ; les taux de TVA sont en points de base (1800 = 18 %).
 4. Toute écriture sensible (commande, paiement, rôle, caisse) passe par une Cloud Function.
+
+
+## Paiements mobile money (Sprint 6)
+
+Aucun opérateur n'est encore branché : avec les émulateurs, un **prestataire simulé**
+joue le rôle d'Orange Money / MTN MoMo. Les boutons « Simuler : validé / refusé » de
+l'écran caisse fabriquent une notification **signée** qui passe par le même traitement
+que le vrai webhook `paymentWebhook`. Un paiement n'est jamais validé sans signature.
+Pour brancher un vrai opérateur : implémenter `MobileMoneyProvider` dans
+`functions/src/payments/provider.ts` et stocker `PAYMENT_WEBHOOK_SECRET` dans Secret Manager.
+Aucune donnée de carte n'est stockée ; seuls les 4 derniers chiffres du téléphone sont conservés.

@@ -9,3 +9,7 @@ export { inviteEmployee } from './handlers/inviteEmployee';
 export { createOrder } from './handlers/createOrder';
 export { updateKitchenTask } from './handlers/updateKitchenTask';
 export { markOrderServed } from './handlers/markOrderServed';
+export { openCashSession, closeCashSession } from './handlers/cashSession';
+export { recordCashPayment, initiateMobilePayment, simulateMobilePayment, paymentWebhook } from './handlers/payments';
+export { cancelOrder } from './handlers/cancelOrder';
+export { refundPayment } from './handlers/refundPayment';

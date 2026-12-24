@@ -115,3 +115,72 @@ export const markOrderServedSchema = z.object({
   restaurantId: z.string().min(1),
   orderId: z.string().min(1).max(64),
 });
+
+// ---------- Sprint 6 — Paiements, caisse, annulations ----------
+const ids = {
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+};
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Clé de paiement invalide');
+const amount = z.number().int('Montant entier requis').positive('Montant positif requis').max(1_000_000_000_000);
+/** Motif obligatoire pour toute annulation ou tout remboursement (scénarios 19 et 20). */
+const reason = z.string().trim().min(3, 'Motif obligatoire (3 caractères minimum).').max(200);
+
+export const openCashSessionSchema = z.object({
+  ...ids,
+  openingFloat: z.number().int().min(0).max(1_000_000_000_000),
+});
+
+export const closeCashSessionSchema = z.object({
+  ...ids,
+  sessionId: z.string().min(1).max(64),
+  countedCash: z.number().int().min(0).max(1_000_000_000_000),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const recordCashPaymentSchema = z.object({
+  ...ids,
+  orderId: z.string().min(1).max(64),
+  amount,
+  /** Somme remise par le client, pour calculer la monnaie. */
+  tendered: z.number().int().min(0).max(1_000_000_000_000).optional(),
+  idempotencyKey,
+});
+
+export const initiateMobilePaymentSchema = z.object({
+  ...ids,
+  orderId: z.string().min(1).max(64),
+  amount,
+  method: z.enum(['orange_money', 'mtn_momo']),
+  phone: z.string().trim().min(8).max(20),
+  idempotencyKey,
+});
+
+export const simulateMobilePaymentSchema = z.object({
+  ...ids,
+  paymentId: z.string().min(1).max(64),
+  outcome: z.enum(['succeeded', 'failed']),
+});
+
+export const providerNotificationSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  paymentId: z.string().min(1).max(64),
+  providerRef: z.string().min(1).max(100),
+  status: z.enum(['succeeded', 'failed']),
+  amount: z.number().int().positive(),
+});
+
+export const cancelOrderSchema = z.object({
+  ...ids,
+  orderId: z.string().min(1).max(64),
+  reason,
+});
+
+export const refundPaymentSchema = z.object({
+  ...ids,
+  paymentId: z.string().min(1).max(64),
+  amount,
+  reason,
+  idempotencyKey,
+});

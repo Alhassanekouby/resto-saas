@@ -18,7 +18,7 @@ class QrSheetPage extends StatelessWidget {
     return base.replace(queryParameters: {
       'c': companyId,
       'r': restaurant.id,
-      if (tableLabel != null) 't': tableLabel,
+      't': ?tableLabel,
     }).toString();
   }
 
