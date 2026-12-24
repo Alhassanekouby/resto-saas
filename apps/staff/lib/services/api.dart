@@ -46,6 +46,18 @@ class Api {
   Future<Map<String, dynamic>> inviteEmployee(Map<String, dynamic> data) =>
       _call('inviteEmployee', data);
 
+  /// Commande prête remise au client : elle quitte l'écran public.
+  Future<Map<String, dynamic>> markOrderServed({
+    required String companyId,
+    required String restaurantId,
+    required String orderId,
+  }) =>
+      _call('markOrderServed', {
+        'companyId': companyId,
+        'restaurantId': restaurantId,
+        'orderId': orderId,
+      });
+
   /// action : 'start' (commencer) ou 'done' (prêt).
   Future<Map<String, dynamic>> updateKitchenTask({
     required String companyId,

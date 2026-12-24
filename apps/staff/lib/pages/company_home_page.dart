@@ -6,6 +6,7 @@ import '../services/api.dart';
 import '../services/firebase_config.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
+import 'floor_page.dart';
 import 'kitchen_page.dart';
 import 'menu_page.dart';
 import 'waiter_page.dart';
@@ -42,6 +43,10 @@ class CompanyHomePage extends StatelessWidget {
         WaiterTab(session: session, company: _company),
       ),
       (
+        const Tab(icon: Icon(Icons.table_restaurant), text: 'Salle'),
+        FloorTab(session: session, company: _company),
+      ),
+      (
         const Tab(icon: Icon(Icons.soup_kitchen), text: 'Cuisine'),
         KitchenTab(session: session, company: _company),
       ),
@@ -66,7 +71,7 @@ class CompanyHomePage extends StatelessWidget {
               onPressed: () => FirebaseAuth.instance.signOut(),
             ),
           ],
-          bottom: TabBar(tabs: [for (final t in tabs) t.$1]),
+          bottom: TabBar(isScrollable: tabs.length > 5, tabs: [for (final t in tabs) t.$1]),
         ),
         body: TabBarView(children: [for (final t in tabs) t.$2]),
       ),
@@ -137,14 +142,16 @@ class _RestaurantsTab extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Table 1 (sur place) :'),
-              SelectableText('$base&t=1'),
+              const Text('Les QR codes de chaque table sont dans l\'onglet Salle.'),
               const SizedBox(height: 12),
               const Text('À emporter :'),
               SelectableText(base),
               const SizedBox(height: 12),
               const Text('Borne de commande :'),
               SelectableText('$base&mode=kiosk'),
+              const SizedBox(height: 12),
+              const Text('Écran public (télévision de la salle) :'),
+              SelectableText('$base&mode=display'),
             ],
           ),
         ),

@@ -109,3 +109,9 @@ export const updateKitchenTaskSchema = z.object({
   taskId: z.string().min(1).max(200),
   action: z.enum(['start', 'done']),
 });
+
+export const markOrderServedSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  orderId: z.string().min(1).max(64),
+});

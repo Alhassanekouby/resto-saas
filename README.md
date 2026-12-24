@@ -23,6 +23,10 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF)
 | **Sprint 4** — Tickets cuisine par poste, statut de commande | `functions/src/domain/kitchen.ts`, `functions/src/handlers/updateKitchenTask.ts` | K1, K2, scénarios 8 à 10 |
 | **Sprint 4** — Écran cuisine (KDS) | `apps/staff/lib/pages/kitchen_page.dart` | K1, K2 |
 | **Sprint 4** — Borne de commande (`?mode=kiosk`) | `apps/client_web/lib/kiosk_page.dart` | C5, scénario 5 |
+| **Sprint 5** — Écran public, table occupée à la commande, remise au client | `functions/src/domain/board.ts`, `functions/src/handlers/markOrderServed.ts` | P1, T1, scénario 11 |
+| **Sprint 5** — Règles et tests (écran public, plan de salle) | `firestore.rules`, `tests/rules/floor.rules.test.ts` | P1, T1 |
+| **Sprint 5** — Écran public (`?mode=display`) | `apps/client_web/lib/display_page.dart` | P1 |
+| **Sprint 5** — Plan de salle, commandes prêtes, QR codes imprimables | `apps/staff/lib/pages/floor_page.dart`, `apps/staff/lib/pages/qr_sheet_page.dart` | T1 |
 | **Sprint 2** — Onglet Menu (catégories, produits, options, disponibilité) | `apps/staff/lib/pages/menu_page.dart`, `apps/staff/lib/widgets/product_dialog.dart` | M1, M2 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).

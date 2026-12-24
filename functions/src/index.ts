@@ -8,3 +8,4 @@ export { createRestaurant } from './handlers/createRestaurant';
 export { inviteEmployee } from './handlers/inviteEmployee';
 export { createOrder } from './handlers/createOrder';
 export { updateKitchenTask } from './handlers/updateKitchenTask';
+export { markOrderServed } from './handlers/markOrderServed';

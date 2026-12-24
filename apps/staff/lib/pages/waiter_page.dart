@@ -5,6 +5,7 @@ import 'package:resto_core/resto_core.dart';
 
 import '../services/session.dart';
 import '../widgets/accessible_restaurants.dart';
+import 'floor_page.dart';
 
 /// C4 — Prise de commande par le serveur, avec le même moteur que le client.
 class WaiterTab extends StatefulWidget {
@@ -158,7 +159,23 @@ class WaiterPage extends StatelessWidget {
           ),
         ],
       ),
-      body: WaiterTab(session: session, company: company),
+      body: DefaultTabController(
+        length: 2,
+        child: Column(
+          children: [
+            const TabBar(tabs: [
+              Tab(icon: Icon(Icons.room_service), text: 'Prise de commande'),
+              Tab(icon: Icon(Icons.table_restaurant), text: 'Salle'),
+            ]),
+            Expanded(
+              child: TabBarView(children: [
+                WaiterTab(session: session, company: company),
+                FloorTab(session: session, company: company),
+              ]),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

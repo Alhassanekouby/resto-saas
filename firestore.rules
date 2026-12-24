@@ -120,6 +120,22 @@ service cloud.firestore {
         && auditFieldsOk();
     }
 
+    function validTable(companyId, restaurantId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'label', 'zone', 'seats', 'status', 'position',
+                               'lastOrderAt', 'companyId', 'restaurantId',
+                               'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['label', 'status', 'companyId', 'restaurantId'])
+        // Même format que le numéro de table d'une commande.
+        && d.label is string && d.label.matches('^[A-Za-z0-9 -]{1,12}$')
+        && d.status in ['free', 'occupied', 'cleaning']
+        && optionalInt(d, 'seats', 1, 100)
+        && (!('zone' in d) || d.zone == null || (d.zone is string && d.zone.size() <= 40))
+        && d.companyId == companyId
+        && d.restaurantId == restaurantId
+        && auditFieldsOk();
+    }
+
     function stampedByCaller() {
       return request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time;
@@ -196,6 +212,30 @@ service cloud.firestore {
           allow create, update: if canEditCatalog(companyId, restaurantId)
             && validProduct(companyId, restaurantId);
           allow delete: if false;
+        }
+
+        // ---------- Écran public (Sprint 5) ----------
+        // Numéro et état uniquement : lisible par l'écran de la salle sans connexion.
+        match /public_board/{orderId} {
+          allow read: if true;
+          allow write: if false;
+        }
+
+        // ---------- Plan de salle (Sprint 5) ----------
+        match /tables/{tableId} {
+          allow read: if canAccessRestaurant(companyId, restaurantId);
+          // Le gérant crée et modifie les tables.
+          allow create: if canEditCatalog(companyId, restaurantId)
+            && validTable(companyId, restaurantId);
+          allow update: if (canEditCatalog(companyId, restaurantId)
+                            && validTable(companyId, restaurantId))
+            // Le serveur et le caissier changent seulement le statut.
+            || (canAccessRestaurant(companyId, restaurantId)
+                && hasRole(['server', 'cashier'])
+                && onlyChanges(['status', 'updatedAt', 'updatedBy'])
+                && request.resource.data.status in ['free', 'occupied', 'cleaning']
+                && stampedByCaller());
+          allow delete: if canEditCatalog(companyId, restaurantId);
         }
 
         // ---------- Commandes (Sprint 3) ----------

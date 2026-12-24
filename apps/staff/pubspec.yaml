@@ -41,6 +41,8 @@ dependencies:
   cloud_functions: ^7.2.0
   resto_core:
     path: ../../packages/core
+  qr_flutter: ^4.1.0
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

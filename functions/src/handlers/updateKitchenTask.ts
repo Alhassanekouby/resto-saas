@@ -5,6 +5,7 @@ import { requireCaller, parseInput, enforce } from '../lib/callable';
 import { updateKitchenTaskSchema } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { nextTaskStatus, orderStatusFromTasks, TaskStatus } from '../domain/kitchen';
+import { boardStatusFor } from '../domain/board';
 
 const KITCHEN_ROLES = ['company_admin', 'owner', 'manager', 'cook'] as const;
 
@@ -70,6 +71,14 @@ export const updateKitchenTask = onCall(async (request) => {
         ...(orderStatus === 'ready' ? { readyAt: now } : {}),
         updatedAt: now,
       });
+      // Écran public : le numéro passe dans la colonne « Prêtes ».
+      tx.set(restaurantRef.collection('public_board').doc(orderRef.id), {
+        displayNumber: order.get('displayNumber'),
+        status: boardStatusFor(orderStatus),
+        businessDate: order.get('businessDate'),
+        ...(orderStatus === 'ready' ? { readyAt: now } : {}),
+        updatedAt: now,
+      }, { merge: true });
     }
 
     return { taskStatus: newStatus, orderStatus: rank.includes(current) ? orderStatus : current };

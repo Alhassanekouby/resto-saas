@@ -41,6 +41,7 @@ dependencies:
   cloud_functions: ^7.2.0
   resto_core:
     path: ../../packages/core
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

@@ -5,6 +5,7 @@ import { parseInput } from '../lib/callable';
 import { createOrderSchema } from '../domain/schemas';
 import { priceOrder, businessDate, OrderError, ProductDoc, VatRate } from '../domain/orders';
 import { planKitchenTasks } from '../domain/kitchen';
+import { boardStatusFor } from '../domain/board';
 
 /** Rôles autorisés à saisir une commande pour un client (C4). */
 const STAFF_ORDER_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'];
@@ -77,6 +78,12 @@ export const createOrder = onCall(async (request) => {
       const counter = await tx.get(counterRef);
       const number = (counter.exists ? Number(counter.get('value')) : 0) + 1;
 
+      // T1 — La table de la commande passe « occupée » (si elle existe au plan de salle).
+      const tableSnap = input.tableLabel
+        ? await tx.get(restaurantRef.collection('tables').where('label', '==', input.tableLabel).limit(1))
+        : null;
+      const table = tableSnap && !tableSnap.empty ? tableSnap.docs[0] : null;
+
       const isStaff = input.channel === 'waiter';
       const order = {
         id: orderRef.id,
@@ -88,6 +95,7 @@ export const createOrder = onCall(async (request) => {
         channel: input.channel,
         orderType: input.orderType,
         tableLabel: input.tableLabel ?? null,
+        tableId: null as string | null,
         customerName: input.customerName || null,
         note: input.note || null,
         ...priced,
@@ -108,7 +116,23 @@ export const createOrder = onCall(async (request) => {
       const kitchenStations = [...plan.keys()];
 
       tx.set(counterRef, { value: number, day, updatedAt: FieldValue.serverTimestamp() });
-      tx.set(orderRef, { ...order, kitchenStations });
+      tx.set(orderRef, { ...order, tableId: table?.id ?? null, kitchenStations });
+      // P1 — Écran public : uniquement le numéro et l'état, ni nom ni montant.
+      tx.set(restaurantRef.collection('public_board').doc(orderRef.id), {
+        displayNumber: order.displayNumber,
+        status: boardStatusFor('new'),
+        businessDate: day,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      if (table) {
+        tx.update(table.ref, {
+          status: 'occupied',
+          lastOrderAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+
       for (const [station, items] of plan) {
         const taskRef = restaurantRef.collection('kitchen_tasks').doc(`${orderRef.id}_${station}`);
         tx.set(taskRef, {
