@@ -188,7 +188,11 @@ function resolveOptions(
 
 /** Date du jour (AAAA-MM-JJ) dans le fuseau de l'établissement. */
 export function businessDate(now: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
+  // On assemble AAAA-MM-JJ nous-mêmes : le format « en-CA » varie selon la
+  // version de Node (certaines donnent 12/24/2026, ce qui casse les chemins).
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(now);
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
 }
