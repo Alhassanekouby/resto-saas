@@ -33,6 +33,7 @@ beforeEach(async () => {
     await setDoc(doc(db, ...R, 'products', 'riz'), { name: 'Riz gras', status: 'active', available: true, price: 45000 });
     await setDoc(doc(db, ...R, 'products', 'ancien'), { name: 'Ancien plat', status: 'inactive', available: false, price: 1 });
     await setDoc(doc(db, ...R, 'orders', 'cmd1'), { status: 'new', customerUid: 'client1', total: 45000 });
+    await setDoc(doc(db, ...R, 'kitchen_tasks', 'cmd1_grillades'), { orderId: 'cmd1', station: 'grillades', status: 'pending', open: true });
   });
 });
 
@@ -82,5 +83,18 @@ describe('Suivi de commande', () => {
   it('le personnel de l\'établissement lit les commandes', async () => {
     const staff = env.authenticatedContext('serverA1', { role: 'server', companyId: A, restaurantIds: ['rA1'] }).firestore();
     await assertSucceeds(getDocs(collection(staff, ...R, 'orders')));
+  });
+});
+
+describe('Écran cuisine (Sprint 4)', () => {
+  const cook = () => env.authenticatedContext('cookA1', { role: 'cook', companyId: A, restaurantIds: ['rA1'] }).firestore();
+  it('le cuisinier lit les tickets ouverts de son établissement', async () => {
+    await assertSucceeds(getDocs(query(collection(cook(), ...R, 'kitchen_tasks'), where('open', '==', true))));
+  });
+  it('le cuisinier ne modifie pas un ticket directement (passage par le serveur)', async () => {
+    await assertFails(setDoc(doc(cook(), ...R, 'kitchen_tasks', 'cmd1_grillades'), { status: 'done' }));
+  });
+  it('un client ne voit pas les tickets cuisine', async () => {
+    await assertFails(getDoc(doc(client('client1'), ...R, 'kitchen_tasks', 'cmd1_grillades')));
   });
 });

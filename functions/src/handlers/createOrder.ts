@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 import { parseInput } from '../lib/callable';
 import { createOrderSchema } from '../domain/schemas';
 import { priceOrder, businessDate, OrderError, ProductDoc, VatRate } from '../domain/orders';
+import { planKitchenTasks } from '../domain/kitchen';
 
 /** Rôles autorisés à saisir une commande pour un client (C4). */
 const STAFF_ORDER_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'];
@@ -102,8 +103,34 @@ export const createOrder = onCall(async (request) => {
         updatedAt: FieldValue.serverTimestamp(),
       };
 
+      // K1 — Un ticket par poste de préparation, pour l'écran cuisine.
+      const plan = planKitchenTasks(priced.lines);
+      const kitchenStations = [...plan.keys()];
+
       tx.set(counterRef, { value: number, day, updatedAt: FieldValue.serverTimestamp() });
-      tx.set(orderRef, order);
+      tx.set(orderRef, { ...order, kitchenStations });
+      for (const [station, items] of plan) {
+        const taskRef = restaurantRef.collection('kitchen_tasks').doc(`${orderRef.id}_${station}`);
+        tx.set(taskRef, {
+          id: taskRef.id,
+          companyId: input.companyId,
+          restaurantId: input.restaurantId,
+          orderId: orderRef.id,
+          displayNumber: order.displayNumber,
+          station,
+          items,
+          orderType: order.orderType,
+          tableLabel: order.tableLabel,
+          customerName: order.customerName,
+          orderNote: order.note,
+          channel: order.channel,
+          status: 'pending',
+          // « open » permet à l'écran cuisine de filtrer sans index composite.
+          open: true,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
       return summary(orderRef.id, order);
     });
   } catch (err) {

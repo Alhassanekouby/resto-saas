@@ -5,6 +5,7 @@ import '../services/session.dart';
 import 'companies_page.dart';
 import 'company_home_page.dart';
 import 'limited_access_page.dart';
+import 'kitchen_page.dart';
 import 'login_page.dart';
 import 'waiter_page.dart';
 
@@ -63,6 +64,9 @@ class _SessionLoaderState extends State<_SessionLoader> {
         if ((session.role == 'server' || session.role == 'cashier') &&
             session.companyId != null) {
           return WaiterPage(session: session);
+        }
+        if (session.role == 'cook' && session.companyId != null) {
+          return KitchenPage(session: session);
         }
         return LimitedAccessPage(session: session);
       },

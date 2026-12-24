@@ -1,4 +1,4 @@
-import { canCreateCompany, canCreateRestaurant, canInviteEmployee, claimsForEmployee } from '../src/domain/permissions';
+import { canCreateCompany, canCreateRestaurant, canInviteEmployee, claimsForEmployee, canActInRestaurant } from '../src/domain/permissions';
 import { UserClaims } from '../src/domain/roles';
 
 const superAdmin: UserClaims = { role: 'super_admin' };
@@ -57,5 +57,22 @@ describe('claims posés sur l\'employé', () => {
   });
   it('dédoublonne les établissements', () => {
     expect(claimsForEmployee('A', 'cook', ['r1', 'r1', 'r2']).restaurantIds).toEqual(['r1', 'r2']);
+  });
+});
+
+
+describe('action dans un établissement (cuisine)', () => {
+  const roles = ['company_admin', 'owner', 'manager', 'cook'];
+  it('le cuisinier agit dans son établissement, pas dans un autre', () => {
+    const cook = { role: 'cook' as const, companyId: 'A', restaurantIds: ['r1'] };
+    expect(canActInRestaurant(cook, 'A', 'r1', roles).allowed).toBe(true);
+    expect(canActInRestaurant(cook, 'A', 'r2', roles).allowed).toBe(false);
+  });
+  it('le serveur ne valide pas les tickets cuisine', () => {
+    expect(canActInRestaurant(serverA1, 'A', 'r1', roles).allowed).toBe(false);
+  });
+  it('l\'administrateur agit partout dans son entreprise, nulle part ailleurs', () => {
+    expect(canActInRestaurant(adminA, 'A', 'r9', roles).allowed).toBe(true);
+    expect(canActInRestaurant(adminA, 'B', 'r1', roles).allowed).toBe(false);
   });
 });

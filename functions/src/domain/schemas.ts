@@ -102,3 +102,10 @@ export const createOrderSchema = z.object({
   }
 });
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+export const updateKitchenTaskSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  taskId: z.string().min(1).max(200),
+  action: z.enum(['start', 'done']),
+});

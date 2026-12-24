@@ -45,4 +45,18 @@ class Api {
 
   Future<Map<String, dynamic>> inviteEmployee(Map<String, dynamic> data) =>
       _call('inviteEmployee', data);
+
+  /// action : 'start' (commencer) ou 'done' (prêt).
+  Future<Map<String, dynamic>> updateKitchenTask({
+    required String companyId,
+    required String restaurantId,
+    required String taskId,
+    required String action,
+  }) =>
+      _call('updateKitchenTask', {
+        'companyId': companyId,
+        'restaurantId': restaurantId,
+        'taskId': taskId,
+        'action': action,
+      });
 }

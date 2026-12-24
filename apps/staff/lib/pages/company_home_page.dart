@@ -6,6 +6,7 @@ import '../services/api.dart';
 import '../services/firebase_config.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
+import 'kitchen_page.dart';
 import 'menu_page.dart';
 import 'waiter_page.dart';
 
@@ -39,6 +40,10 @@ class CompanyHomePage extends StatelessWidget {
       (
         const Tab(icon: Icon(Icons.room_service), text: 'Prise de commande'),
         WaiterTab(session: session, company: _company),
+      ),
+      (
+        const Tab(icon: Icon(Icons.soup_kitchen), text: 'Cuisine'),
+        KitchenTab(session: session, company: _company),
       ),
     ];
 
@@ -137,6 +142,9 @@ class _RestaurantsTab extends StatelessWidget {
               const SizedBox(height: 12),
               const Text('À emporter :'),
               SelectableText(base),
+              const SizedBox(height: 12),
+              const Text('Borne de commande :'),
+              SelectableText('$base&mode=kiosk'),
             ],
           ),
         ),

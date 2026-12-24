@@ -30,6 +30,7 @@ export interface ProductDoc {
   status: string;
   maxQuantity?: number | null;
   station?: string | null;
+  allergens?: string[];
   optionGroups?: OptionGroupDoc[];
 }
 
@@ -58,6 +59,7 @@ export interface OrderLine {
   vatBasisPoints: number;
   vatAmount: number;
   station: string | null;
+  allergens: string[];
   note: string | null;
 }
 
@@ -123,6 +125,7 @@ export function priceOrder(
       vatBasisPoints: rate.basisPoints,
       vatAmount: vatIncluded(lineTotal, rate.basisPoints),
       station: product.station ?? null,
+      allergens: product.allergens ?? [],
       note: item.note?.trim() ? item.note.trim() : null,
     };
   });

@@ -74,3 +74,23 @@ export function claimsForEmployee(
     ? { role, companyId, restaurantIds: [] }
     : { role, companyId, restaurantIds: [...new Set(restaurantIds)] };
 }
+
+/** L'utilisateur peut-il agir dans cet établissement avec l'un de ces rôles ? */
+export function canActInRestaurant(
+  caller: UserClaims | undefined,
+  companyId: string,
+  restaurantId: string,
+  roles: readonly string[],
+): Decision {
+  if (!caller || caller.companyId !== companyId) {
+    return deny('Vous n\'appartenez pas à cette entreprise.');
+  }
+  if (!roles.includes(caller.role)) {
+    return deny('Votre rôle ne permet pas cette action.');
+  }
+  const allRestaurants = ALL_RESTAURANTS_ROLES.includes(caller.role as CompanyRole);
+  if (!allRestaurants && !(caller.restaurantIds ?? []).includes(restaurantId)) {
+    return deny('Vous n\'avez pas accès à cet établissement.');
+  }
+  return allow;
+}

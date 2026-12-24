@@ -2,9 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
+import 'kiosk_page.dart';
+
 /// Application client ouverte par le QR code de la table :
 ///   `https://…/?c=<entreprise>&r=<établissement>&t=<table>`
 /// Sans paramètre t, la commande est « à emporter ».
+/// Avec `mode=kiosk`, l'application devient une borne de commande.
 class ClientApp extends StatelessWidget {
   const ClientApp({super.key, required this.params});
   final Map<String, String> params;
@@ -43,6 +46,10 @@ class ClientApp extends StatelessWidget {
         .doc(companyId)
         .collection('restaurants')
         .doc(restaurantId);
+    // Borne de commande : ?mode=kiosk
+    if (params['mode'] == 'kiosk') {
+      return KioskPage(restaurantRef: restaurantRef);
+    }
     return ClientOrderingPage(restaurantRef: restaurantRef, tableLabel: params['t']);
   }
 }

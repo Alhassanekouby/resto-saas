@@ -20,6 +20,9 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF)
 | **Sprint 3** — Paquet partagé (panier, écran de commande, suivi) | `packages/core` | C1 à C4 |
 | **Sprint 3** — Application client (QR code) | `apps/client_web` | C1 à C3 |
 | **Sprint 3** — Prise de commande serveur | `apps/staff/lib/pages/waiter_page.dart` | C4 |
+| **Sprint 4** — Tickets cuisine par poste, statut de commande | `functions/src/domain/kitchen.ts`, `functions/src/handlers/updateKitchenTask.ts` | K1, K2, scénarios 8 à 10 |
+| **Sprint 4** — Écran cuisine (KDS) | `apps/staff/lib/pages/kitchen_page.dart` | K1, K2 |
+| **Sprint 4** — Borne de commande (`?mode=kiosk`) | `apps/client_web/lib/kiosk_page.dart` | C5, scénario 5 |
 | **Sprint 2** — Onglet Menu (catégories, produits, options, disponibilité) | `apps/staff/lib/pages/menu_page.dart`, `apps/staff/lib/widgets/product_dialog.dart` | M1, M2 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).

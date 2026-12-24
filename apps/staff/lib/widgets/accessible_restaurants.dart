@@ -45,6 +45,8 @@ class _AccessibleRestaurantsState extends State<AccessibleRestaurants> {
         builder: (context, s) {
           if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
           if (!s.hasData) return const Center(child: CircularProgressIndicator());
+          // Copie typée : la liste d'origine est une List<QueryDocumentSnapshot>,
+          // ce qui casse firstWhere(orElse: …) côté web.
           return widget.builder(context, <RestaurantDoc>[...s.data!.docs]);
         },
       );
@@ -54,7 +56,8 @@ class _AccessibleRestaurantsState extends State<AccessibleRestaurants> {
       builder: (context, s) {
         if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        return widget.builder(context, s.data!.where((d) => d.exists).toList());
+        return widget.builder(
+            context, <RestaurantDoc>[...s.data!.where((d) => d.exists)]);
       },
     );
   }
