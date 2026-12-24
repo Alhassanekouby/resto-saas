@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:web/web.dart' as web;
 
 import '../services/api.dart';
 import '../services/firebase_config.dart';
@@ -127,38 +129,63 @@ class _RestaurantsTab extends StatelessWidget {
     );
   }
 
-  /// Liens à encoder dans les QR codes (la génération des QR codes
-  /// imprimables arrive avec le plan de salle, Sprint 5).
+  /// Liens de l'application client pour cet établissement, avec des
+  /// boutons pour les copier ou les ouvrir sans risque de les tronquer.
   Future<void> _showClientLinks(BuildContext context, String restaurantId) {
-    final base =
-        '${FirebaseConfig.clientAppUrl}/?c=${session.companyId}&r=$restaurantId';
+    String link(Map<String, String> extra) => Uri.parse(FirebaseConfig.clientAppUrl)
+        .replace(queryParameters: {'c': session.companyId!, 'r': restaurantId, ...extra})
+        .toString();
+    final links = <(String, String)>[
+      ('À emporter (menu client)', link({})),
+      ('Borne de commande', link({'mode': 'kiosk'})),
+      ('Écran public (télévision de la salle)', link({'mode': 'display'})),
+    ];
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Menu client'),
+        title: const Text('Liens de l\'établissement'),
         content: SizedBox(
-          width: 520,
+          width: 560,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('Les QR codes de chaque table sont dans l\'onglet Salle.'),
-              const SizedBox(height: 12),
-              const Text('À emporter :'),
-              SelectableText(base),
-              const SizedBox(height: 12),
-              const Text('Borne de commande :'),
-              SelectableText('$base&mode=kiosk'),
-              const SizedBox(height: 12),
-              const Text('Écran public (télévision de la salle) :'),
-              SelectableText('$base&mode=display'),
+              const SizedBox(height: 8),
+              for (final (label, url) in links)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(label),
+                  subtitle: SelectableText(url),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Copier le lien',
+                        icon: const Icon(Icons.copy),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: url));
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Lien copié.')));
+                          }
+                        },
+                      ),
+                      IconButton(
+                        tooltip: 'Ouvrir dans un nouvel onglet',
+                        icon: const Icon(Icons.open_in_new),
+                        onPressed: () => web.window.open(url, '_blank'),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
         actions: [
           FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('OK')),
+              child: const Text('Fermer')),
         ],
       ),
     );
