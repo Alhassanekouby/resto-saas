@@ -13,6 +13,7 @@ dependencies:
   # Versions alignées automatiquement sur celles des applications.
   cloud_firestore: any
   cloud_functions: any
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:
