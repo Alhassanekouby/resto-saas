@@ -281,8 +281,9 @@ service cloud.firestore {
         // Autres données opérationnelles (compteurs, caisse...) :
         // lecture par l'équipe de l'établissement ; écriture ouverte
         // module par module dans les sprints suivants.
-        match /{document=**} {
-          allow read: if canAccessRestaurant(companyId, restaurantId);
+        match /{collection}/{document=**} {
+          allow read: if canAccessRestaurant(companyId, restaurantId)
+            && !(collection in ["payments", "refunds", "cash_sessions", "cash_state", "receipts"]);
           allow write: if false;
         }
       }
