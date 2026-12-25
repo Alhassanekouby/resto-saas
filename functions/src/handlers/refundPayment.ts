@@ -8,6 +8,9 @@ import { refundPaymentSchema } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { canRefund, CASH_ROLES } from '../domain/cancellation';
 import { assertRefundable, paymentStatusOf, PaymentError } from '../domain/payments';
+import { businessDate } from '../domain/orders';
+import { refundDelta } from '../domain/stats';
+import { addDailyStats } from '../lib/stats';
 
 /**
  * $4 / scénarios 20 et 23 — Remboursement total ou partiel d'un paiement,
@@ -36,6 +39,7 @@ export const refundPayment = onCall(async (request) => {
       const orderRef = restaurantRef.collection('orders').doc(String(payment.get('orderId')));
       const order = await tx.get(orderRef);
       const session = await readOpenSession(tx, restaurantRef);
+      const restaurant = await tx.get(restaurantRef);
       const alreadyRefunded = Number(payment.get('refundedAmount') ?? 0);
       assertRefundable(input.amount, Number(payment.get('amount')), alreadyRefunded);
 
@@ -65,6 +69,8 @@ export const refundPayment = onCall(async (request) => {
         paymentStatus: paymentStatusOf(total, paid, newRefunded),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      addDailyStats(tx, restaurantRef, businessDate(new Date(), String(restaurant.get('timezone') ?? 'UTC')),
+        refundDelta(method, input.amount));
       writeAudit(tx, {
         companyId: input.companyId, action: 'payment.refunded', actor: caller,
         targetType: 'payment', targetId: paymentRef.id,

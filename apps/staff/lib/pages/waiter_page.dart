@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
+import '../services/offline_queue.dart';
 import '../services/session.dart';
 import '../widgets/accessible_restaurants.dart';
+import '../widgets/offline_banner.dart';
 import 'cashier_page.dart';
 import 'floor_page.dart';
+import 'orders_page.dart';
 
 /// C4 — Prise de commande par le serveur, avec le même moteur que le client.
 class WaiterTab extends StatefulWidget {
@@ -23,9 +28,20 @@ class _WaiterTabState extends State<WaiterTab> {
   String _orderType = 'dine_in';
   final _table = TextEditingController();
   String? _confirmedTable;
+  StreamSubscription<String>? _queueMessages;
+
+  @override
+  void initState() {
+    super.initState();
+    // Commandes hors ligne envoyées (ou refusées) au retour de la connexion.
+    _queueMessages = LocalOrderQueue.instance.messages.listen((m) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    });
+  }
 
   @override
   void dispose() {
+    _queueMessages?.cancel();
     _table.dispose();
     super.dispose();
   }
@@ -48,6 +64,7 @@ class _WaiterTabState extends State<WaiterTab> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const OfflineBanner(),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Wrap(
@@ -110,6 +127,17 @@ class _WaiterTabState extends State<WaiterTab> {
                       orderType: _orderType,
                       tableLabel: _orderType == 'dine_in' ? _confirmedTable : null,
                       askCustomerName: _orderType == 'takeaway',
+                      offlineQueue: LocalOrderQueue.instance,
+                      onQueued: (order) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text('Pas de connexion : commande gardée (${order.label}). '
+                              'Elle partira en cuisine dès le retour du réseau.'),
+                        ));
+                        setState(() {
+                          _confirmedTable = null;
+                          _table.clear();
+                        });
+                      },
                       onOrderPlaced: (result) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text('Commande n° ${result.displayNumber} envoyée en cuisine.'),
@@ -161,12 +189,13 @@ class WaiterPage extends StatelessWidget {
         ],
       ),
       body: DefaultTabController(
-        length: session.canCash ? 3 : 2,
+        length: session.canCash ? 4 : 3,
         child: Column(
           children: [
             TabBar(tabs: [
               const Tab(icon: Icon(Icons.room_service), text: 'Prise de commande'),
               const Tab(icon: Icon(Icons.table_restaurant), text: 'Salle'),
+              const Tab(icon: Icon(Icons.receipt_long), text: 'Commandes'),
               if (session.canCash)
                 const Tab(icon: Icon(Icons.point_of_sale), text: 'Caisse'),
             ]),
@@ -174,6 +203,7 @@ class WaiterPage extends StatelessWidget {
               child: TabBarView(children: [
                 WaiterTab(session: session, company: company),
                 FloorTab(session: session, company: company),
+                OrdersTab(session: session, company: company),
                 if (session.canCash) CashierTab(session: session, company: company),
               ]),
             ),

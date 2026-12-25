@@ -10,6 +10,8 @@ import { db } from './firebase';
 import { businessDate } from '../domain/orders';
 import { paymentStatusOf } from '../domain/payments';
 import { buildReceipt, receiptNumber, ReceiptOrder, ReceiptPayment } from '../domain/receipt';
+import { paymentDelta, paidOrderDelta, mergeDeltas, PaidLine } from '../domain/stats';
+import { addDailyStats } from './stats';
 
 export function restaurantRefOf(companyId: string, restaurantId: string): DocumentReference {
   return db.collection('companies').doc(companyId).collection('restaurants').doc(restaurantId);
@@ -23,6 +25,8 @@ export interface SettlementReads {
   orderPayments: QuerySnapshot;
   receiptCounter: DocumentSnapshot;
   receiptYear: string;
+  /** Jour d'activité (AAAA-MM-JJ) dans le fuseau de l'établissement. */
+  day: string;
 }
 
 export async function readSettlement(
@@ -37,10 +41,11 @@ export async function readSettlement(
   if (!order.exists) throw new HttpsError('not-found', 'Commande introuvable.');
   if (!restaurant.exists) throw new HttpsError('not-found', 'Établissement introuvable.');
   const timezone = String(restaurant.get('timezone') ?? 'UTC');
-  const receiptYear = businessDate(new Date(), timezone).slice(0, 4);
+  const day = businessDate(new Date(), timezone);
+  const receiptYear = day.slice(0, 4);
   const orderPayments = await tx.get(restaurantRef.collection('payments').where('orderId', '==', orderId));
   const receiptCounter = await tx.get(restaurantRef.collection('counters').doc(`receipts-${receiptYear}`));
-  return { restaurantRef, company, restaurant, order, orderPayments, receiptCounter, receiptYear };
+  return { restaurantRef, company, restaurant, order, orderPayments, receiptCounter, receiptYear, day };
 }
 
 /** Lit la session de caisse ouverte de l'établissement ; erreur s'il n'y en a pas. */
@@ -82,6 +87,16 @@ export function applyPaymentToOrder(
   };
 
   let number: string | null = reads.order.get('receiptNumber') ?? null;
+  // R1 — Statistiques du jour : chiffre d'affaires par moyen de paiement,
+  // et ventes par produit quand la commande est soldée.
+  let delta = paymentDelta(payment.method, payment.amount);
+  if (paymentStatus === 'paid' && !number) {
+    const lines = ((reads.order.get('lines') as PaidLine[] | undefined) ?? []).map((l) => ({
+      productId: String(l.productId), name: String(l.name), quantity: Number(l.quantity), lineTotal: Number(l.lineTotal),
+    }));
+    delta = mergeDeltas(delta, paidOrderDelta(total, Number(reads.order.get('vatTotal') ?? 0), lines));
+  }
+  addDailyStats(tx, reads.restaurantRef, reads.day, delta);
   if (paymentStatus === 'paid' && !number) {
     const sequence = (reads.receiptCounter.exists ? Number(reads.receiptCounter.get('value')) : 0) + 1;
     number = receiptNumber(reads.receiptYear, sequence);

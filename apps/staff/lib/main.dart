@@ -6,11 +6,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'services/firebase_config.dart';
+import 'services/offline_queue.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: FirebaseConfig.options);
+
+  // O1 — Cache local : le menu, les tables et les commandes restent
+  // consultables pendant une coupure internet.
+  try {
+    FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
+  } catch (_) {
+    // Navigateur sans stockage local (navigation privée…) : on continue sans cache.
+  }
 
   if (FirebaseConfig.useEmulators) {
     // Les émulateurs écoutent sur 127.0.0.1 (pas "localhost", qui peut
@@ -21,5 +30,6 @@ Future<void> main() async {
         .useFunctionsEmulator('127.0.0.1', 5001);
   }
 
+  LocalOrderQueue.instance.start();
   runApp(const StaffApp());
 }

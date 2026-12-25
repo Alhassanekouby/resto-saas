@@ -6,6 +6,8 @@ import { createOrderSchema } from '../domain/schemas';
 import { priceOrder, businessDate, OrderError, ProductDoc, VatRate } from '../domain/orders';
 import { planKitchenTasks } from '../domain/kitchen';
 import { boardStatusFor } from '../domain/board';
+import { orderCreatedDelta } from '../domain/stats';
+import { addDailyStats } from '../lib/stats';
 
 /** Rôles autorisés à saisir une commande pour un client (C4). */
 const STAFF_ORDER_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'];
@@ -116,6 +118,7 @@ export const createOrder = onCall(async (request) => {
       const kitchenStations = [...plan.keys()];
 
       tx.set(counterRef, { value: number, day, updatedAt: FieldValue.serverTimestamp() });
+      addDailyStats(tx, restaurantRef, day, orderCreatedDelta(input.channel, input.orderType));
       tx.set(orderRef, { ...order, tableId: table?.id ?? null, kitchenStations });
       // P1 — Écran public : uniquement le numéro et l'état, ni nom ni montant.
       tx.set(restaurantRef.collection('public_board').doc(orderRef.id), {

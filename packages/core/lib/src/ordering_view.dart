@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'cart.dart';
 import 'catalog.dart';
 import 'money.dart';
+import 'offline.dart';
 import 'order_api.dart';
 
 /// Écran de commande partagé : menu, personnalisation, panier, envoi.
@@ -17,6 +18,8 @@ class OrderingView extends StatefulWidget {
     this.tableLabel,
     this.askCustomerName = true,
     required this.onOrderPlaced,
+    this.offlineQueue,
+    this.onQueued,
   });
 
   final DocumentReference<Map<String, dynamic>> restaurantRef;
@@ -25,6 +28,11 @@ class OrderingView extends StatefulWidget {
   final String? tableLabel;
   final bool askCustomerName;
   final void Function(OrderResult result) onOrderPlaced;
+
+  /// O1 — Si fourni, une commande prise sans connexion est mise en attente
+  /// sur l'appareil au lieu d'être refusée.
+  final OrderQueue? offlineQueue;
+  final void Function(PendingOrder order)? onQueued;
 
   @override
   State<OrderingView> createState() => _OrderingViewState();
@@ -60,20 +68,30 @@ class _OrderingViewState extends State<OrderingView> {
   Future<void> _submit(String currency) async {
     if (_cart.isEmpty || _sending) return;
     setState(() => _sending = true);
+    final payload = buildOrderPayload(
+      companyId: widget.restaurantRef.parent.parent!.id,
+      restaurantId: widget.restaurantRef.id,
+      cart: _cart,
+      channel: widget.channel,
+      orderType: widget.orderType,
+      tableLabel: widget.tableLabel,
+      customerName: _customerName.text.trim(),
+    );
+    final queue = widget.offlineQueue;
     try {
-      final result = await placeOrder(
-        companyId: widget.restaurantRef.parent.parent!.id,
-        restaurantId: widget.restaurantRef.id,
-        cart: _cart,
-        channel: widget.channel,
-        orderType: widget.orderType,
-        tableLabel: widget.tableLabel,
-        customerName: _customerName.text.trim(),
-      );
+      if (queue != null && !queue.isOnline) {
+        await _queue(queue, payload, currency);
+        return;
+      }
+      final result = await sendOrderPayload(payload);
       _cart.clear();
       _customerName.clear();
       widget.onOrderPlaced(result);
     } on OrderException catch (e) {
+      if (queue != null && e.isNetworkError) {
+        await _queue(queue, payload, currency);
+        return;
+      }
       if (!mounted) return;
       final extra = e.serverTotal != null
           ? '\nNouveau total : ${formatMoney(e.serverTotal!, currency)}'
@@ -93,6 +111,24 @@ class _OrderingViewState extends State<OrderingView> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<void> _queue(OrderQueue queue, Map<String, dynamic> payload, String currency) async {
+    final where = widget.tableLabel != null && widget.tableLabel!.isNotEmpty
+        ? 'Table ${widget.tableLabel}'
+        : (widget.orderType == 'takeaway' ? 'À emporter' : 'Sur place');
+    final name = _customerName.text.trim();
+    final order = PendingOrder(
+      payload: payload,
+      label: '$where${name.isNotEmpty ? ' · $name' : ''} · ${_cart.itemCount} article(s)',
+      total: _cart.total,
+      currency: currency,
+      createdAt: DateTime.now(),
+    );
+    await queue.enqueue(order);
+    _cart.clear();
+    _customerName.clear();
+    widget.onQueued?.call(order);
   }
 
   @override

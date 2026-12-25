@@ -13,18 +13,26 @@ class OrderResult {
 }
 
 class OrderException implements Exception {
-  OrderException(this.message, {this.serverTotal});
+  OrderException(this.message, {this.serverTotal, this.code});
   final String message;
 
   /// Renseigné quand les prix ont changé : le nouveau total calculé par le serveur.
   final int? serverTotal;
 
+  /// Code d'erreur Firebase (ex. « unavailable » quand le réseau est coupé).
+  final String? code;
+
+  /// Erreur de réseau : la commande peut être renvoyée plus tard sans risque
+  /// de doublon, grâce à sa clé d'idempotence.
+  bool get isNetworkError =>
+      code == 'unavailable' || code == 'deadline-exceeded' || code == 'network';
+
   @override
   String toString() => message;
 }
 
-/// Envoie le panier à la Cloud Function createOrder.
-Future<OrderResult> placeOrder({
+/// Prépare les données envoyées à createOrder (aussi utilisées hors ligne).
+Map<String, dynamic> buildOrderPayload({
   required String companyId,
   required String restaurantId,
   required Cart cart,
@@ -33,22 +41,27 @@ Future<OrderResult> placeOrder({
   String? tableLabel,
   String? customerName,
   String? note,
-}) async {
+}) {
+  return <String, dynamic>{
+    'companyId': companyId,
+    'restaurantId': restaurantId,
+    'channel': channel,
+    'orderType': orderType,
+    if (tableLabel != null && tableLabel.isNotEmpty) 'tableLabel': tableLabel,
+    if (customerName != null && customerName.isNotEmpty) 'customerName': customerName,
+    if (note != null && note.isNotEmpty) 'note': note,
+    'idempotencyKey': cart.idempotencyKey,
+    'expectedTotal': cart.total,
+    'items': [for (final l in cart.lines) l.toItem()],
+  };
+}
+
+/// Envoie une commande préparée à la Cloud Function createOrder.
+Future<OrderResult> sendOrderPayload(Map<String, dynamic> payload) async {
   try {
     final result = await FirebaseFunctions.instanceFor(region: functionsRegion)
         .httpsCallable('createOrder')
-        .call(<String, dynamic>{
-      'companyId': companyId,
-      'restaurantId': restaurantId,
-      'channel': channel,
-      'orderType': orderType,
-      if (tableLabel != null && tableLabel.isNotEmpty) 'tableLabel': tableLabel,
-      if (customerName != null && customerName.isNotEmpty) 'customerName': customerName,
-      if (note != null && note.isNotEmpty) 'note': note,
-      'idempotencyKey': cart.idempotencyKey,
-      'expectedTotal': cart.total,
-      'items': [for (final l in cart.lines) l.toItem()],
-    });
+        .call(payload);
     final data = Map<String, dynamic>.from(result.data as Map);
     return OrderResult(
       orderId: '${data['orderId']}',
@@ -65,6 +78,33 @@ Future<OrderResult> placeOrder({
         messages.addAll((details['details'] as List).map((x) => '$x'));
       }
     }
-    throw OrderException(messages.join('\n'), serverTotal: serverTotal);
+    throw OrderException(messages.join('\n'), serverTotal: serverTotal, code: e.code);
+  } catch (e) {
+    if (e is OrderException) rethrow;
+    // Échec avant même d'atteindre le serveur (connexion coupée…).
+    throw OrderException('Connexion impossible : $e', code: 'network');
   }
+}
+
+/// Envoie le panier à la Cloud Function createOrder.
+Future<OrderResult> placeOrder({
+  required String companyId,
+  required String restaurantId,
+  required Cart cart,
+  required String channel,
+  required String orderType,
+  String? tableLabel,
+  String? customerName,
+  String? note,
+}) {
+  return sendOrderPayload(buildOrderPayload(
+    companyId: companyId,
+    restaurantId: restaurantId,
+    cart: cart,
+    channel: channel,
+    orderType: orderType,
+    tableLabel: tableLabel,
+    customerName: customerName,
+    note: note,
+  ));
 }

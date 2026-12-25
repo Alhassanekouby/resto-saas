@@ -4,6 +4,7 @@ library;
 export 'src/cart.dart';
 export 'src/catalog.dart';
 export 'src/money.dart';
+export 'src/offline.dart';
 export 'src/order_api.dart';
 export 'src/order_status_view.dart';
 export 'src/ordering_view.dart';

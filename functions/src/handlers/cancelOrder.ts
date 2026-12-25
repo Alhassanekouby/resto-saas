@@ -7,6 +7,9 @@ import { restaurantRefOf, orderAmounts } from '../lib/settlement';
 import { cancelOrderSchema } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { canCancelOrder } from '../domain/cancellation';
+import { businessDate } from '../domain/orders';
+import { cancelDelta } from '../domain/stats';
+import { addDailyStats } from '../lib/stats';
 
 const FLOOR_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'] as const;
 
@@ -31,6 +34,7 @@ export const cancelOrder = onCall(async (request) => {
       throw new HttpsError('failed-precondition', 'Un paiement mobile money est en attente sur cette commande.');
     }
     const tasks = await tx.get(restaurantRef.collection('kitchen_tasks').where('orderId', '==', input.orderId));
+    const restaurant = await tx.get(restaurantRef);
     const { paid, refunded } = orderAmounts(order);
     const status = String(order.get('status'));
     enforce(canCancelOrder(caller.claims.role, status, paid - refunded));
@@ -50,6 +54,7 @@ export const cancelOrder = onCall(async (request) => {
       }
     }
     tx.delete(restaurantRef.collection('public_board').doc(input.orderId));
+    addDailyStats(tx, restaurantRef, businessDate(new Date(), String(restaurant.get('timezone') ?? 'UTC')), cancelDelta());
     writeAudit(tx, {
       companyId: input.companyId, action: 'order.cancelled', actor: caller,
       targetType: 'order', targetId: input.orderId,

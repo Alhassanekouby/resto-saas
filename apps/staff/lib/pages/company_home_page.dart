@@ -9,6 +9,7 @@ import '../services/firebase_config.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
 import 'cashier_page.dart';
+import 'dashboard_page.dart';
 import 'floor_page.dart';
 import 'kitchen_page.dart';
 import 'menu_page.dart';
@@ -57,6 +58,11 @@ class CompanyHomePage extends StatelessWidget {
         (
           const Tab(icon: Icon(Icons.point_of_sale), text: 'Caisse'),
           CashierTab(session: session, company: _company),
+        ),
+      if (session.canEditCatalog)
+        (
+          const Tab(icon: Icon(Icons.insights), text: 'Tableau de bord'),
+          DashboardTab(session: session, company: _company),
         ),
     ];
 

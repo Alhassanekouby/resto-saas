@@ -31,6 +31,10 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF)
 | **Sprint 6** — Prestataire mobile money simulé (webhook signé HMAC) | `functions/src/payments/provider.ts` | $1 |
 | **Sprint 6** — Règles et tests (paiements, caisse, tickets) | `firestore.rules`, `tests/rules/payments.rules.test.ts` | $1 à $4 |
 | **Sprint 6** — Écran caisse et ticket imprimable | `apps/staff/lib/pages/cashier_page.dart`, `apps/staff/lib/pages/receipt_page.dart` | $2, $3 |
+| **Sprint 7** — Statistiques du jour tenues par le serveur | `functions/src/domain/stats.ts`, `functions/src/lib/stats.ts` | R1 |
+| **Sprint 7** — Tableau de bord (CA, panier moyen, TVA, moyens de paiement, produits, caisses) | `apps/staff/lib/pages/dashboard_page.dart`, `tests/rules/dashboard.rules.test.ts` | R1 |
+| **Sprint 7** — Mode hors ligne : cache local et commandes mises en attente | `packages/core/lib/src/offline.dart`, `apps/staff/lib/services/offline_queue.dart`, `apps/staff/lib/widgets/offline_banner.dart` | O1 |
+| **Sprint 7** — Annulation par le serveur (onglet Commandes) | `apps/staff/lib/pages/orders_page.dart` | $4, scénario 19 |
 | **Sprint 2** — Onglet Menu (catégories, produits, options, disponibilité) | `apps/staff/lib/pages/menu_page.dart`, `apps/staff/lib/widgets/product_dialog.dart` | M1, M2 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).

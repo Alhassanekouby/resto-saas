@@ -278,12 +278,19 @@ service cloud.firestore {
           allow write: if false;
         }
 
+        // ---------- Tableau de bord (Sprint 7) ----------
+        // Chiffre d'affaires du jour : responsables uniquement.
+        match /daily_stats/{day} {
+          allow read: if canEditCatalog(companyId, restaurantId);
+          allow write: if false;
+        }
+
         // Autres données opérationnelles (compteurs, caisse...) :
         // lecture par l'équipe de l'établissement ; écriture ouverte
         // module par module dans les sprints suivants.
         match /{collection}/{document=**} {
           allow read: if canAccessRestaurant(companyId, restaurantId)
-            && !(collection in ["payments", "refunds", "cash_sessions", "cash_state", "receipts"]);
+            && !(collection in ["payments", "refunds", "cash_sessions", "cash_state", "receipts", "daily_stats"]);
           allow write: if false;
         }
       }
