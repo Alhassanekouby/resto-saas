@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/session.dart';
 import 'companies_page.dart';
@@ -50,7 +51,7 @@ class _SessionLoaderState extends State<_SessionLoader> {
       builder: (context, s) {
         if (s.hasError) {
           return Scaffold(
-            body: Center(child: Text('Impossible de charger le profil : ${s.error}')),
+            body: Center(child: Text(tr('Impossible de charger le profil : {0}', [s.error]))),
           );
         }
         if (!s.hasData) return const _Loading();

@@ -22,7 +22,7 @@ class OrdersTab extends StatelessWidget {
       session: session,
       company: company,
       builder: (context, restaurants) => restaurants.isEmpty
-          ? const Center(child: Text('Aucun établissement accessible.'))
+          ? Center(child: Text(tr('Aucun établissement accessible.')))
           : _Orders(session: session, restaurants: restaurants),
     );
   }
@@ -64,16 +64,15 @@ class _OrdersState extends State<_Orders> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Annuler la commande n° ${d.data()['displayNumber']}',
-        submitLabel: 'Annuler la commande',
+        title: tr('Annuler la commande n° {0}', [d.data()['displayNumber']]),
+        submitLabel: tr('Annuler la commande'),
         fieldsBuilder: (_) => [
-          const Text('La commande reste dans l\'historique. '
-              'La cuisine et l\'écran public sont prévenus.'),
+          Text(tr('La commande reste dans l\'historique. La cuisine et l\'écran public sont prévenus.')),
           TextFormField(
             controller: reason,
-            decoration: const InputDecoration(labelText: 'Motif (obligatoire)'),
+            decoration: InputDecoration(labelText: tr('Motif (obligatoire)')),
             maxLength: 200,
-            validator: (v) => (v ?? '').trim().length < 3 ? 'Motif obligatoire' : null,
+            validator: (v) => (v ?? '').trim().length < 3 ? tr('Motif obligatoire') : null,
           ),
         ],
         onSubmit: () => Api.instance.cancelOrder({
@@ -86,7 +85,7 @@ class _OrdersState extends State<_Orders> {
     );
     if (result != null && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Commande annulée.')));
+          .showSnackBar(SnackBar(content: Text(tr('Commande annulée.'))));
     }
   }
 
@@ -108,7 +107,7 @@ class _OrdersState extends State<_Orders> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: DropdownButtonFormField<String>(
               initialValue: r.id,
-              decoration: const InputDecoration(labelText: 'Établissement'),
+              decoration: InputDecoration(labelText: tr('Établissement')),
               items: [
                 for (final x in widget.restaurants)
                   DropdownMenuItem(value: x.id, child: Text('${x.data()?['name'] ?? x.id}')),
@@ -120,14 +119,14 @@ class _OrdersState extends State<_Orders> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _orders,
             builder: (context, s) {
-              if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+              if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
               final active = <QueryDocumentSnapshot<Map<String, dynamic>>>[
                 for (final d in s.data!.docs)
                   if (d.data()['status'] != 'served' && d.data()['status'] != 'cancelled') d,
               ];
               if (active.isEmpty) {
-                return const Center(child: Text('Aucune commande en cours.'));
+                return Center(child: Text(tr('Aucune commande en cours.')));
               }
               return ListView(
                 children: [
@@ -144,8 +143,8 @@ class _OrdersState extends State<_Orders> {
   Widget _tile(QueryDocumentSnapshot<Map<String, dynamic>> d) {
     final o = d.data();
     final where = o['orderType'] == 'takeaway'
-        ? 'À emporter${o['customerName'] != null ? ' · ${o['customerName']}' : ''}'
-        : 'Table ${o['tableLabel'] ?? '-'}';
+        ? tr('À emporter{0}', [o['customerName'] != null ? ' · ${o['customerName']}' : ''])
+        : tr('Table {0}', [o['tableLabel'] ?? '-']);
     final canCancel = _canCancel(o);
     return ListTile(
       leading: CircleAvatar(child: Text('${o['displayNumber'] ?? ''}')),
@@ -155,7 +154,7 @@ class _OrdersState extends State<_Orders> {
           ? OutlinedButton.icon(
               onPressed: () => _cancel(d),
               icon: const Icon(Icons.cancel_outlined),
-              label: const Text('Annuler'),
+              label: Text(tr('Annuler')),
             )
           : null,
     );

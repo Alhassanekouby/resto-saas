@@ -165,3 +165,21 @@ describe('Catégories', () => {
     await assertFails(setDoc(ref, category('managerA1', 'rA1', { name: '' })));
   });
 });
+
+describe('Menu multilingue', () => {
+  it('le gérant enregistre un produit traduit en anglais, espagnol et portugais', async () => {
+    await assertSucceeds(setDoc(doc(as(users.managerA1), ...productPath('rA1', 'p1')), product('managerA1', 'rA1', {
+      translations: { en: { name: 'Grilled chicken' }, es: { name: 'Pollo a la brasa' }, pt: { name: 'Frango grelhado' } },
+    })));
+  });
+  it('refuse une langue non prise en charge', async () => {
+    await assertFails(setDoc(doc(as(users.managerA1), ...productPath('rA1', 'p1')), product('managerA1', 'rA1', {
+      translations: { de: { name: 'Hähnchen' } },
+    })));
+  });
+  it('accepte une catégorie traduite', async () => {
+    await assertSucceeds(setDoc(doc(as(users.managerA1), 'companies', A, 'restaurants', 'rA1', 'categories', 'c9'), category('managerA1', 'rA1', {
+      translations: { en: { name: 'Drinks' } },
+    })));
+  });
+});

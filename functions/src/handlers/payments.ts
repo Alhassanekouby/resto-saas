@@ -13,6 +13,7 @@ import {
   assertPayableAmount, changeDue, remainingDue, normalizePhone, PaymentError, signPayload, verifySignature,
 } from '../domain/payments';
 import { getProvider, isEmulator, webhookSecret } from '../payments/provider';
+import { localized, translateMessage, languageOf } from '../i18n/translate';
 
 function asHttps(err: unknown): never {
   if (err instanceof PaymentError) throw new HttpsError('failed-precondition', err.message);
@@ -20,7 +21,7 @@ function asHttps(err: unknown): never {
 }
 
 /** $2 — Encaissement en espèces, total ou partiel (paiement en plusieurs fois). */
-export const recordCashPayment = onCall(async (request) => {
+export const recordCashPayment = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(recordCashPaymentSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -76,13 +77,13 @@ export const recordCashPayment = onCall(async (request) => {
   } catch (err) {
     return asHttps(err);
   }
-});
+}));
 
 /**
  * $1 — Demande de paiement mobile money. Le paiement reste « en attente »
  * jusqu'à la notification signée du prestataire.
  */
-export const initiateMobilePayment = onCall(async (request) => {
+export const initiateMobilePayment = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(initiateMobilePaymentSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -159,12 +160,16 @@ export const initiateMobilePayment = onCall(async (request) => {
       paymentId: paymentRef.id, amount: input.amount, currency: created.currency, phone, method: input.method,
     });
     await paymentRef.update({ providerRef: res.providerRef, updatedAt: FieldValue.serverTimestamp() });
-    return { paymentId: paymentRef.id, status: 'pending', instructions: res.instructions };
+    return {
+      paymentId: paymentRef.id,
+      status: 'pending',
+      instructions: translateMessage(languageOf(request.data), res.instructions),
+    };
   } catch {
     await paymentRef.update({ status: 'failed', failureReason: 'provider_unreachable', updatedAt: FieldValue.serverTimestamp() });
     throw new HttpsError('unavailable', 'Le prestataire n\'a pas répondu. Le paiement est annulé, réessayez.');
   }
-});
+}));
 
 /**
  * Traitement d'une notification du prestataire, après vérification de la
@@ -227,7 +232,7 @@ export const paymentWebhook = onRequest(async (req, res) => {
  * Émulateur uniquement — joue le rôle du prestataire : fabrique une
  * notification signée et la fait passer par le MÊME traitement que le webhook.
  */
-export const simulateMobilePayment = onCall(async (request) => {
+export const simulateMobilePayment = onCall(localized(async (request) => {
   if (!isEmulator()) throw new HttpsError('permission-denied', 'Simulation disponible uniquement en développement.');
   const caller = requireCaller(request);
   const input = parseInput(simulateMobilePaymentSchema, request.data);
@@ -245,4 +250,4 @@ export const simulateMobilePayment = onCall(async (request) => {
   const out = await processProviderNotification(rawBody, signPayload(webhookSecret(), rawBody));
   if (out.httpStatus !== 200) throw new HttpsError('failed-precondition', String((out.body as { error?: string }).error));
   return out.body;
-});
+}));

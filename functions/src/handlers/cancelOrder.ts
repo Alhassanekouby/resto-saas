@@ -10,6 +10,7 @@ import { canCancelOrder } from '../domain/cancellation';
 import { businessDate } from '../domain/orders';
 import { cancelDelta } from '../domain/stats';
 import { addDailyStats } from '../lib/stats';
+import { localized } from '../i18n/translate';
 
 const FLOOR_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'] as const;
 
@@ -18,7 +19,7 @@ const FLOOR_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'] a
  * Les tickets cuisine sont retirés et le numéro quitte l'écran public.
  * La commande n'est jamais supprimée : elle reste dans l'historique.
  */
-export const cancelOrder = onCall(async (request) => {
+export const cancelOrder = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(cancelOrderSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, FLOOR_ROLES));
@@ -62,4 +63,4 @@ export const cancelOrder = onCall(async (request) => {
     });
     return { status: 'cancelled' };
   });
-});
+}));

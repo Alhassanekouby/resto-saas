@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'catalog.dart';
+import 'i18n.dart';
 
 /// Un produit du menu tel que l'affiche l'écran de commande.
 class MenuProduct {
@@ -35,8 +36,9 @@ class MenuProduct {
 
   static MenuProduct fromMap(String id, Map<String, dynamic> d) => MenuProduct(
         id: id,
-        name: '${d['name'] ?? ''}',
-        description: '${d['description'] ?? ''}',
+        // Nom et description dans la langue du client, si le restaurant les a traduits.
+        name: localizedField(d, 'name'),
+        description: localizedField(d, 'description'),
         categoryId: '${d['categoryId'] ?? ''}',
         price: (d['price'] as num?)?.toInt() ?? 0,
         promoPrice: (d['promoPrice'] as num?)?.toInt(),

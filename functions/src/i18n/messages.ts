@@ -1,0 +1,436 @@
+/**
+ * Traductions des messages renvoyés par les Cloud Functions.
+ * Clé : le message français du code ; {0}, {1}… = valeurs variables.
+ */
+export const MESSAGES: Record<string, { en: string; es: string; pt: string }> = {
+  "{0} invalide": {
+    "en": "Invalid {0}",
+    "es": "{0} no válido",
+    "pt": "{0} inválido"
+  },
+  "{0} paiement(s) mobile money en attente : attendez leur confirmation ou leur échec.": {
+    "en": "{0} mobile money payment(s) pending: wait for them to be confirmed or to fail.",
+    "es": "{0} pago(s) con dinero móvil pendiente(s): espere su confirmación o su fallo.",
+    "pt": "{0} pagamento(s) com dinheiro móvel pendente(s): aguarde a confirmação ou a falha."
+  },
+  "Action « {0} » impossible depuis l'état « {1} ».": {
+    "en": "Action \"{0}\" is not possible from status \"{1}\".",
+    "es": "Acción «{0}» imposible desde el estado «{1}».",
+    "pt": "Ação «{0}» impossível a partir do estado «{1}»."
+  },
+  "Aucun rôle attribué à ce compte.": {
+    "en": "No role assigned to this account.",
+    "es": "Ningún rol asignado a esta cuenta.",
+    "pt": "Nenhuma função atribuída a esta conta."
+  },
+  "Aucune caisse ouverte. Ouvrez la caisse avant d'encaisser.": {
+    "en": "No register open. Open the register before collecting payments.",
+    "es": "Ninguna caja abierta. Abra la caja antes de cobrar.",
+    "pt": "Nenhum caixa aberto. Abra o caixa antes de receber."
+  },
+  "Ce compte est un compte éditeur.": {
+    "en": "This is a platform account.",
+    "es": "Esta cuenta es una cuenta del editor.",
+    "pt": "Esta conta é uma conta do editor."
+  },
+  "Ce rôle doit être rattaché à au moins un établissement.": {
+    "en": "This role must be linked to at least one restaurant.",
+    "es": "Este rol debe estar vinculado al menos a un establecimiento.",
+    "pt": "Esta função deve estar ligada a pelo menos um estabelecimento."
+  },
+  "Cet établissement ne prend pas de commandes.": {
+    "en": "This restaurant is not taking orders.",
+    "es": "Este establecimiento no acepta pedidos.",
+    "pt": "Este estabelecimento não está a aceitar pedidos."
+  },
+  "Cette adresse e-mail est déjà rattachée à une autre entreprise.": {
+    "en": "This email address is already linked to another company.",
+    "es": "Esta dirección de correo ya está vinculada a otra empresa.",
+    "pt": "Este endereço de e-mail já está ligado a outra empresa."
+  },
+  "Cette caisse est déjà clôturée.": {
+    "en": "This register is already closed.",
+    "es": "Esta caja ya está cerrada.",
+    "pt": "Este caixa já está encerrado."
+  },
+  "Cette commande a été annulée.": {
+    "en": "This order has been cancelled.",
+    "es": "Este pedido ha sido cancelado.",
+    "pt": "Este pedido foi cancelado."
+  },
+  "Cette commande est annulée.": {
+    "en": "This order is cancelled.",
+    "es": "Este pedido está cancelado.",
+    "pt": "Este pedido está cancelado."
+  },
+  "Cette commande est déjà entièrement payée.": {
+    "en": "This order is already fully paid.",
+    "es": "Este pedido ya está totalmente pagado.",
+    "pt": "Este pedido já está totalmente pago."
+  },
+  "Cette commande existe déjà.": {
+    "en": "This order already exists.",
+    "es": "Este pedido ya existe.",
+    "pt": "Este pedido já existe."
+  },
+  "Cette commande ne peut plus être annulée.": {
+    "en": "This order can no longer be cancelled.",
+    "es": "Este pedido ya no se puede cancelar.",
+    "pt": "Este pedido já não pode ser cancelado."
+  },
+  "Cette entreprise est suspendue.": {
+    "en": "This company is suspended.",
+    "es": "Esta empresa está suspendida.",
+    "pt": "Esta empresa está suspensa."
+  },
+  "Choix en double dans « {0} ».": {
+    "en": "Duplicate choice in \"{0}\".",
+    "es": "Opción repetida en «{0}».",
+    "pt": "Escolha repetida em «{0}»."
+  },
+  "Clé de commande invalide": {
+    "en": "Invalid order key",
+    "es": "Clave de pedido no válida",
+    "pt": "Chave de pedido inválida"
+  },
+  "Clé de paiement invalide": {
+    "en": "Invalid payment key",
+    "es": "Clave de pago no válida",
+    "pt": "Chave de pagamento inválida"
+  },
+  "Code invalide (2 à 12 caractères : A-Z, 0-9, -)": {
+    "en": "Invalid code (2 to 12 characters: A-Z, 0-9, -)",
+    "es": "Código no válido (de 2 a 12 caracteres: A-Z, 0-9, -)",
+    "pt": "Código inválido (2 a 12 caracteres: A-Z, 0-9, -)"
+  },
+  "Commande déjà encaissée : remboursez d'abord le client.": {
+    "en": "Order already paid: refund the customer first.",
+    "es": "Pedido ya cobrado: reembolse primero al cliente.",
+    "pt": "Pedido já recebido: reembolse primeiro o cliente."
+  },
+  "Commande en préparation : un responsable doit l'annuler.": {
+    "en": "Order being prepared: a manager must cancel it.",
+    "es": "Pedido en preparación: un responsable debe cancelarlo.",
+    "pt": "Pedido em preparação: um responsável deve cancelá-lo."
+  },
+  "Commande introuvable.": {
+    "en": "Order not found.",
+    "es": "Pedido no encontrado.",
+    "pt": "Pedido não encontrado."
+  },
+  "Connexion requise.": {
+    "en": "Sign-in required.",
+    "es": "Debe iniciar sesión.",
+    "pt": "É necessário iniciar sessão."
+  },
+  "Données invalides.": {
+    "en": "Invalid data.",
+    "es": "Datos no válidos.",
+    "pt": "Dados inválidos."
+  },
+  "Entreprise introuvable.": {
+    "en": "Company not found.",
+    "es": "Empresa no encontrada.",
+    "pt": "Empresa não encontrada."
+  },
+  "Fuseau horaire inconnu : {0}": {
+    "en": "Unknown time zone: {0}",
+    "es": "Zona horaria desconocida: {0}",
+    "pt": "Fuso horário desconhecido: {0}"
+  },
+  "Heure au format HH:MM": {
+    "en": "Time in HH:MM format",
+    "es": "Hora en formato HH:MM",
+    "pt": "Hora no formato HH:MM"
+  },
+  "La commande est vide.": {
+    "en": "The order is empty.",
+    "es": "El pedido está vacío.",
+    "pt": "O pedido está vazio."
+  },
+  "La notification ne correspond pas au paiement.": {
+    "en": "The notification does not match the payment.",
+    "es": "La notificación no corresponde al pago.",
+    "pt": "A notificação não corresponde ao pagamento."
+  },
+  "La session de caisse n'est plus ouverte.": {
+    "en": "The cash session is no longer open.",
+    "es": "La sesión de caja ya no está abierta.",
+    "pt": "A sessão de caixa já não está aberta."
+  },
+  "Le choix « {0} » n'est pas disponible.": {
+    "en": "Choice \"{0}\" is not available.",
+    "es": "La opción «{0}» no está disponible.",
+    "pt": "A escolha «{0}» não está disponível."
+  },
+  "Le code {0} est déjà utilisé.": {
+    "en": "Code {0} is already in use.",
+    "es": "El código {0} ya está en uso.",
+    "pt": "O código {0} já está a ser utilizado."
+  },
+  "Le montant compté doit être un entier positif ou nul.": {
+    "en": "The counted amount must be a whole number of zero or more.",
+    "es": "El importe contado debe ser un entero positivo o cero.",
+    "pt": "O valor contado deve ser um número inteiro positivo ou zero."
+  },
+  "Le montant doit être un entier positif.": {
+    "en": "The amount must be a positive whole number.",
+    "es": "El importe debe ser un entero positivo.",
+    "pt": "O valor deve ser um número inteiro positivo."
+  },
+  "Le montant du remboursement doit être un entier positif.": {
+    "en": "The refund amount must be a positive whole number.",
+    "es": "El importe del reembolso debe ser un entero positivo.",
+    "pt": "O valor do reembolso deve ser um número inteiro positivo."
+  },
+  "Le montant dépasse le reste à payer ({0}).": {
+    "en": "The amount exceeds the balance due ({0}).",
+    "es": "El importe supera el resto por pagar ({0}).",
+    "pt": "O valor ultrapassa o restante a pagar ({0})."
+  },
+  "Le montant reçu est inférieur au montant à payer.": {
+    "en": "The amount received is less than the amount due.",
+    "es": "El importe recibido es inferior al importe a pagar.",
+    "pt": "O valor recebido é inferior ao valor a pagar."
+  },
+  "Le paiement mobile money n'est pas encore activé.": {
+    "en": "Mobile money payment is not enabled yet.",
+    "es": "El pago con dinero móvil aún no está activado.",
+    "pt": "O pagamento com dinheiro móvel ainda não está ativado."
+  },
+  "Le prestataire n'a pas répondu. Le paiement est annulé, réessayez.": {
+    "en": "The provider did not respond. The payment is cancelled, please try again.",
+    "es": "El proveedor no respondió. El pago se ha cancelado, inténtelo de nuevo.",
+    "pt": "O prestador não respondeu. O pagamento foi cancelado, tente novamente."
+  },
+  "Les prix du menu ont changé. Vérifiez votre panier.": {
+    "en": "Menu prices have changed. Please check your cart.",
+    "es": "Los precios del menú han cambiado. Revise su carrito.",
+    "pt": "Os preços do menu mudaram. Verifique o seu carrinho."
+  },
+  "Montant entier requis": {
+    "en": "Whole amount required",
+    "es": "Se requiere un importe entero",
+    "pt": "É necessário um valor inteiro"
+  },
+  "Montant positif requis": {
+    "en": "Positive amount required",
+    "es": "Se requiere un importe positivo",
+    "pt": "É necessário um valor positivo"
+  },
+  "Motif obligatoire (3 caractères minimum).": {
+    "en": "Reason required (at least 3 characters).",
+    "es": "Motivo obligatorio (mínimo 3 caracteres).",
+    "pt": "Motivo obrigatório (mínimo 3 caracteres)."
+  },
+  "Notification illisible.": {
+    "en": "Unreadable notification.",
+    "es": "Notificación ilegible.",
+    "pt": "Notificação ilegível."
+  },
+  "Numéro de table requis sur place.": {
+    "en": "Table number required for eat-in.",
+    "es": "Número de mesa obligatorio para comer aquí.",
+    "pt": "Número da mesa obrigatório para comer aqui."
+  },
+  "Numéro de téléphone invalide.": {
+    "en": "Invalid phone number.",
+    "es": "Número de teléfono no válido.",
+    "pt": "Número de telefone inválido."
+  },
+  "Option « {0} » inconnue pour « {1} ».": {
+    "en": "Unknown option \"{0}\" for \"{1}\".",
+    "es": "Opción «{0}» desconocida para «{1}».",
+    "pt": "Opção «{0}» desconhecida para «{1}»."
+  },
+  "Paiement inconnu.": {
+    "en": "Unknown payment.",
+    "es": "Pago desconocido.",
+    "pt": "Pagamento desconhecido."
+  },
+  "Paiement introuvable.": {
+    "en": "Payment not found.",
+    "es": "Pago no encontrado.",
+    "pt": "Pagamento não encontrado."
+  },
+  "Pays non pris en charge": {
+    "en": "Country not supported",
+    "es": "País no admitido",
+    "pt": "País não suportado"
+  },
+  "Pays non pris en charge : {0}": {
+    "en": "Country not supported: {0}",
+    "es": "País no admitido: {0}",
+    "pt": "País não suportado: {0}"
+  },
+  "Quantité invalide pour « {0} » (maximum {1}).": {
+    "en": "Invalid quantity for \"{0}\" (maximum {1}).",
+    "es": "Cantidad no válida para «{0}» (máximo {1}).",
+    "pt": "Quantidade inválida para «{0}» (máximo {1})."
+  },
+  "Remboursement maximum : {0}.": {
+    "en": "Maximum refund: {0}.",
+    "es": "Reembolso máximo: {0}.",
+    "pt": "Reembolso máximo: {0}."
+  },
+  "Session de caisse introuvable.": {
+    "en": "Cash session not found.",
+    "es": "Sesión de caja no encontrada.",
+    "pt": "Sessão de caixa não encontrada."
+  },
+  "Session expirée, rechargez la page.": {
+    "en": "Session expired, please reload the page.",
+    "es": "Sesión caducada, recargue la página.",
+    "pt": "Sessão expirada, recarregue a página."
+  },
+  "Seul le super administrateur peut créer une entreprise.": {
+    "en": "Only the super administrator can create a company.",
+    "es": "Solo el superadministrador puede crear una empresa.",
+    "pt": "Só o superadministrador pode criar uma empresa."
+  },
+  "Seul un paiement encaissé peut être remboursé.": {
+    "en": "Only a collected payment can be refunded.",
+    "es": "Solo se puede reembolsar un pago cobrado.",
+    "pt": "Só um pagamento recebido pode ser reembolsado."
+  },
+  "Seul un responsable peut effectuer un remboursement.": {
+    "en": "Only a manager can issue a refund.",
+    "es": "Solo un responsable puede hacer un reembolso.",
+    "pt": "Só um responsável pode fazer um reembolso."
+  },
+  "Seule une commande prête peut être remise au client.": {
+    "en": "Only a ready order can be handed to the customer.",
+    "es": "Solo un pedido listo puede entregarse al cliente.",
+    "pt": "Só um pedido pronto pode ser entregue ao cliente."
+  },
+  "Seuls l'administrateur et le propriétaire peuvent créer un établissement.": {
+    "en": "Only the administrator and the owner can create a restaurant.",
+    "es": "Solo el administrador y el propietario pueden crear un establecimiento.",
+    "pt": "Só o administrador e o proprietário podem criar um estabelecimento."
+  },
+  "Simulation : validez ou refusez le paiement depuis l'écran caisse.": {
+    "en": "Simulation: approve or decline the payment from the register screen.",
+    "es": "Simulación: apruebe o rechace el pago desde la pantalla de caja.",
+    "pt": "Simulação: aprove ou recuse o pagamento no ecrã do caixa."
+  },
+  "Simulation disponible uniquement en développement.": {
+    "en": "Simulation available in development only.",
+    "es": "Simulación disponible solo en desarrollo.",
+    "pt": "Simulação disponível apenas em desenvolvimento."
+  },
+  "Table invalide": {
+    "en": "Invalid table",
+    "es": "Mesa no válida",
+    "pt": "Mesa inválida"
+  },
+  "Taux de TVA inconnu : {0}": {
+    "en": "Unknown VAT rate: {0}",
+    "es": "Tipo de IVA desconocido: {0}",
+    "pt": "Taxa de IVA desconhecida: {0}"
+  },
+  "Taux de TVA inconnu pour « {0} ».": {
+    "en": "Unknown VAT rate for \"{0}\".",
+    "es": "Tipo de IVA desconocido para «{0}».",
+    "pt": "Taxa de IVA desconhecida para «{0}»."
+  },
+  "Ticket introuvable.": {
+    "en": "Ticket not found.",
+    "es": "Ticket no encontrado.",
+    "pt": "Ticket não encontrado."
+  },
+  "Un gérant ne peut affecter que ses propres établissements.": {
+    "en": "A manager can only assign their own restaurants.",
+    "es": "Un gerente solo puede asignar sus propios establecimientos.",
+    "pt": "Um gerente só pode atribuir os seus próprios estabelecimentos."
+  },
+  "Un paiement mobile money est en attente sur cette commande.": {
+    "en": "A mobile money payment is pending on this order.",
+    "es": "Hay un pago con dinero móvil pendiente en este pedido.",
+    "pt": "Há um pagamento com dinheiro móvel pendente neste pedido."
+  },
+  "Un produit de votre panier n'existe plus.": {
+    "en": "A product in your cart no longer exists.",
+    "es": "Un producto de su carrito ya no existe.",
+    "pt": "Um produto do seu carrinho já não existe."
+  },
+  "Une caisse est déjà ouverte.": {
+    "en": "A register is already open.",
+    "es": "Ya hay una caja abierta.",
+    "pt": "Já há um caixa aberto."
+  },
+  "Une entreprise avec ce {0} existe déjà.": {
+    "en": "A company with this {0} already exists.",
+    "es": "Ya existe una empresa con este {0}.",
+    "pt": "Já existe uma empresa com este {0}."
+  },
+  "Votre rôle ne permet pas cette action.": {
+    "en": "Your role does not allow this action.",
+    "es": "Su rol no permite esta acción.",
+    "pt": "A sua função não permite esta ação."
+  },
+  "Votre rôle ne permet pas d'attribuer le rôle « {0} ».": {
+    "en": "Your role does not allow assigning the role \"{0}\".",
+    "es": "Su rol no permite asignar el rol «{0}».",
+    "pt": "A sua função não permite atribuir a função «{0}»."
+  },
+  "Votre rôle ne permet pas d'annuler une commande.": {
+    "en": "Your role does not allow cancelling an order.",
+    "es": "Su rol no permite cancelar un pedido.",
+    "pt": "A sua função não permite cancelar um pedido."
+  },
+  "Votre rôle ne permet pas d'inviter des employés.": {
+    "en": "Your role does not allow inviting employees.",
+    "es": "Su rol no permite invitar a empleados.",
+    "pt": "A sua função não permite convidar funcionários."
+  },
+  "Vous n'appartenez pas à cette entreprise.": {
+    "en": "You do not belong to this company.",
+    "es": "Usted no pertenece a esta empresa.",
+    "pt": "Não pertence a esta empresa."
+  },
+  "Vous n'avez pas accès à cet établissement.": {
+    "en": "You do not have access to this restaurant.",
+    "es": "No tiene acceso a este establecimiento.",
+    "pt": "Não tem acesso a este estabelecimento."
+  },
+  "Vous ne pouvez pas modifier votre propre rôle.": {
+    "en": "You cannot change your own role.",
+    "es": "No puede modificar su propio rol.",
+    "pt": "Não pode alterar a sua própria função."
+  },
+  "Vous ne pouvez pas saisir de commande pour cet établissement.": {
+    "en": "You cannot enter orders for this restaurant.",
+    "es": "No puede registrar pedidos para este establecimiento.",
+    "pt": "Não pode registar pedidos para este estabelecimento."
+  },
+  "« {0} » : choisissez {1} option(s) dans « {2} ».": {
+    "en": "\"{0}\": choose {1} option(s) in \"{2}\".",
+    "es": "«{0}»: elija {1} opción(es) en «{2}».",
+    "pt": "«{0}»: escolha {1} opção(ões) em «{2}»."
+  },
+  "« {0} » : choisissez entre {1} et {2} option(s) dans « {3} ».": {
+    "en": "\"{0}\": choose between {1} and {2} option(s) in \"{3}\".",
+    "es": "«{0}»: elija entre {1} y {2} opción(es) en «{3}».",
+    "pt": "«{0}»: escolha entre {1} e {2} opção(ões) em «{3}»."
+  },
+  "« {0} » n'est plus disponible.": {
+    "en": "\"{0}\" is no longer available.",
+    "es": "«{0}» ya no está disponible.",
+    "pt": "«{0}» já não está disponível."
+  },
+  "Établissement introuvable.": {
+    "en": "Restaurant not found.",
+    "es": "Establecimiento no encontrado.",
+    "pt": "Estabelecimento não encontrado."
+  },
+  "Établissement(s) introuvable(s) : {0}": {
+    "en": "Restaurant(s) not found: {0}",
+    "es": "Establecimiento(s) no encontrado(s): {0}",
+    "pt": "Estabelecimento(s) não encontrado(s): {0}"
+  },
+  "Un ticket ne peut être émis que pour une commande entièrement payée.": {
+    "en": "A receipt can only be issued for a fully paid order.",
+    "es": "Solo se puede emitir un ticket para un pedido totalmente pagado.",
+    "pt": "Só pode ser emitido um recibo para um pedido totalmente pago."
+  }
+};

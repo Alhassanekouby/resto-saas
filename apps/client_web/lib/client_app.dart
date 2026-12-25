@@ -16,14 +16,16 @@ class ClientApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Commander',
+    return LanguageScope(
+      child: MaterialApp(
+      title: tr('Commander'),
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B6E4F)),
         useMaterial3: true,
       ),
       home: _home(),
+      ),
     );
   }
 
@@ -31,12 +33,12 @@ class ClientApp extends StatelessWidget {
     final companyId = params['c'];
     final restaurantId = params['r'];
     if (companyId == null || restaurantId == null) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Text(
-              'Scannez le QR code posé sur votre table pour voir le menu.',
+              tr('Scannez le QR code posé sur votre table pour voir le menu.'),
               textAlign: TextAlign.center,
             ),
           ),
@@ -77,18 +79,26 @@ class _ClientOrderingPageState extends State<ClientOrderingPage> {
     final orderId = _orderId;
     return Scaffold(
       body: SafeArea(
-        child: orderId != null
-            ? OrderStatusView(
-                orderRef: widget.restaurantRef.collection('orders').doc(orderId),
-                onNewOrder: () => setState(() => _orderId = null),
-              )
-            : OrderingView(
-                restaurantRef: widget.restaurantRef,
-                channel: 'qr',
-                orderType: widget.tableLabel == null ? 'takeaway' : 'dine_in',
-                tableLabel: widget.tableLabel,
-                onOrderPlaced: (result) => setState(() => _orderId = result.orderId),
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Align(alignment: Alignment.centerRight, child: LanguageButton()),
+            Expanded(
+              child: orderId != null
+                  ? OrderStatusView(
+                      orderRef: widget.restaurantRef.collection('orders').doc(orderId),
+                      onNewOrder: () => setState(() => _orderId = null),
+                    )
+                  : OrderingView(
+                      restaurantRef: widget.restaurantRef,
+                      channel: 'qr',
+                      orderType: widget.tableLabel == null ? 'takeaway' : 'dine_in',
+                      tableLabel: widget.tableLabel,
+                      onOrderPlaced: (result) => setState(() => _orderId = result.orderId),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

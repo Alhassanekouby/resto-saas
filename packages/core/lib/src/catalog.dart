@@ -1,32 +1,34 @@
-/// Référentiels du catalogue (doivent correspondre à firestore.rules).
+import 'i18n.dart';
+
+// Référentiels du catalogue (doivent correspondre à firestore.rules).
 
 /// Les 14 allergènes réglementaires.
-const Map<String, String> allergenLabels = {
-  'gluten': 'Gluten',
-  'crustaces': 'Crustacés',
+Map<String, String> get allergenLabels => {
+  'gluten': tr('Gluten'),
+  'crustaces': tr('Crustacés'),
   'oeufs': 'Œufs',
-  'poisson': 'Poisson',
-  'arachides': 'Arachides',
-  'soja': 'Soja',
-  'lait': 'Lait',
-  'fruits_a_coque': 'Fruits à coque',
-  'celeri': 'Céleri',
-  'moutarde': 'Moutarde',
-  'sesame': 'Sésame',
-  'sulfites': 'Sulfites',
-  'lupin': 'Lupin',
-  'mollusques': 'Mollusques',
+  'poisson': tr('Poisson'),
+  'arachides': tr('Arachides'),
+  'soja': tr('Soja'),
+  'lait': tr('Lait'),
+  'fruits_a_coque': tr('Fruits à coque'),
+  'celeri': tr('Céleri'),
+  'moutarde': tr('Moutarde'),
+  'sesame': tr('Sésame'),
+  'sulfites': tr('Sulfites'),
+  'lupin': tr('Lupin'),
+  'mollusques': tr('Mollusques'),
 };
 
 /// Postes de préparation (cahier des charges, module 06).
-const Map<String, String> stationLabels = {
-  'cuisine_chaude': 'Cuisine chaude',
-  'grillades': 'Grillades',
-  'pizzas': 'Pizzas',
-  'salades': 'Salades',
-  'desserts': 'Desserts',
-  'boissons': 'Boissons',
-  'emballage': 'Emballage',
+Map<String, String> get stationLabels => {
+  'cuisine_chaude': tr('Cuisine chaude'),
+  'grillades': tr('Grillades'),
+  'pizzas': tr('Pizzas'),
+  'salades': tr('Salades'),
+  'desserts': tr('Desserts'),
+  'boissons': tr('Boissons'),
+  'emballage': tr('Emballage'),
 };
 
 /// Un groupe d'options d'un produit (taille, sauce, suppléments...).
@@ -65,16 +67,16 @@ class OptionGroup {
 
   /// Message d'erreur, ou null si le groupe est cohérent.
   String? validate() {
-    if (name.trim().isEmpty) return 'Chaque groupe d\'options doit avoir un nom.';
-    if (options.isEmpty) return 'Le groupe « $name » n\'a aucun choix.';
+    if (name.trim().isEmpty) return tr('Chaque groupe d\'options doit avoir un nom.');
+    if (options.isEmpty) return tr('Le groupe « {0} » n\'a aucun choix.', [name]);
     if (min < 0 || max < 1 || min > max) {
-      return 'Groupe « $name » : le minimum doit être compris entre 0 et le maximum.';
+      return tr('Groupe « {0} » : le minimum doit être compris entre 0 et le maximum.', [name]);
     }
     if (max > options.length) {
-      return 'Groupe « $name » : le maximum dépasse le nombre de choix.';
+      return tr('Groupe « {0} » : le maximum dépasse le nombre de choix.', [name]);
     }
     if (options.any((o) => o.name.trim().isEmpty || o.price < 0)) {
-      return 'Groupe « $name » : chaque choix doit avoir un nom et un prix positif ou nul.';
+      return tr('Groupe « {0} » : chaque choix doit avoir un nom et un prix positif ou nul.', [name]);
     }
     return null;
   }

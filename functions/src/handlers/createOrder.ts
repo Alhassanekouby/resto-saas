@@ -8,6 +8,7 @@ import { planKitchenTasks } from '../domain/kitchen';
 import { boardStatusFor } from '../domain/board';
 import { orderCreatedDelta } from '../domain/stats';
 import { addDailyStats } from '../lib/stats';
+import { localized } from '../i18n/translate';
 
 /** Rôles autorisés à saisir une commande pour un client (C4). */
 const STAFF_ORDER_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'];
@@ -17,7 +18,7 @@ const STAFF_ORDER_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashi
  * Un seul moteur pour tous les canaux : recalcul complet côté serveur,
  * numéro attribué par compteur transactionnel, protection contre les doublons.
  */
-export const createOrder = onCall(async (request) => {
+export const createOrder = onCall(localized(async (request) => {
   if (!request.auth) {
     // Les clients sont connectés de façon anonyme par l'application.
     throw new HttpsError('unauthenticated', 'Session expirée, rechargez la page.');
@@ -166,7 +167,7 @@ export const createOrder = onCall(async (request) => {
     }
     throw err;
   }
-});
+}));
 
 function summary(id: string, o: Record<string, unknown>) {
   return {

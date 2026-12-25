@@ -9,9 +9,10 @@ import { canActInRestaurant } from '../domain/permissions';
 import { CASH_ROLES } from '../domain/cancellation';
 import { closeSessionReport, SessionMovement, PaymentMethod } from '../domain/payments';
 import { businessDate } from '../domain/orders';
+import { localized } from '../i18n/translate';
 
 /** $3 — Ouverture de caisse avec un fond de caisse compté. Une seule caisse ouverte par établissement. */
-export const openCashSession = onCall(async (request) => {
+export const openCashSession = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(openCashSessionSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -44,13 +45,13 @@ export const openCashSession = onCall(async (request) => {
     });
     return { sessionId: sessionRef.id };
   });
-});
+}));
 
 /**
  * $3 / scénario 21 — Clôture : comptage des espèces, calcul de l'écart,
  * rapport du jour. Une session clôturée est définitive et non modifiable.
  */
-export const closeCashSession = onCall(async (request) => {
+export const closeCashSession = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(closeCashSessionSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -99,4 +100,4 @@ export const closeCashSession = onCall(async (request) => {
     });
     return { sessionId: sessionRef.id, report };
   });
-});
+}));

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -43,13 +44,13 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _resetPassword() async {
     final email = _email.text.trim();
     if (email.isEmpty) {
-      setState(() => _error = 'Saisissez votre e-mail pour recevoir le lien.');
+      setState(() => _error = tr('Saisissez votre e-mail pour recevoir le lien.'));
       return;
     }
     await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Si ce compte existe, un e-mail a été envoyé.')),
+      SnackBar(content: Text(tr('Si ce compte existe, un e-mail a été envoyé.'))),
     );
   }
 
@@ -58,13 +59,13 @@ class _LoginPageState extends State<LoginPage> {
       case 'invalid-credential':
       case 'wrong-password':
       case 'user-not-found':
-        return 'E-mail ou mot de passe incorrect.';
+        return tr('E-mail ou mot de passe incorrect.');
       case 'too-many-requests':
-        return 'Trop de tentatives. Réessayez dans quelques minutes.';
+        return tr('Trop de tentatives. Réessayez dans quelques minutes.');
       case 'network-request-failed':
-        return 'Connexion impossible. Vérifiez que les émulateurs tournent.';
+        return tr('Connexion impossible. Vérifiez que les émulateurs tournent.');
       default:
-        return 'Connexion impossible ($code).';
+        return tr('Connexion impossible ({0}).', [code]);
     }
   }
 
@@ -84,10 +85,11 @@ class _LoginPageState extends State<LoginPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Resto SaaS',
+                    const Align(alignment: Alignment.centerRight, child: LanguageButton()),
+                    Text(tr('Resto SaaS'),
                         style: Theme.of(context).textTheme.headlineMedium),
                     const SizedBox(height: 4),
-                    Text('Espace professionnel',
+                    Text(tr('Espace professionnel'),
                         style: Theme.of(context).textTheme.bodyMedium),
                     const SizedBox(height: 24),
                     TextFormField(
@@ -96,18 +98,18 @@ class _LoginPageState extends State<LoginPage> {
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
                       validator: (v) => (v == null || !v.contains('@'))
-                          ? 'E-mail invalide'
+                          ? tr('E-mail invalide')
                           : null,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _password,
                       decoration:
-                          const InputDecoration(labelText: 'Mot de passe'),
+                          InputDecoration(labelText: tr('Mot de passe')),
                       obscureText: true,
                       autofillHints: const [AutofillHints.password],
                       validator: (v) =>
-                          (v == null || v.isEmpty) ? 'Mot de passe requis' : null,
+                          (v == null || v.isEmpty) ? tr('Mot de passe requis') : null,
                       onFieldSubmitted: (_) => _signIn(),
                     ),
                     if (_error != null) ...[
@@ -124,11 +126,11 @@ class _LoginPageState extends State<LoginPage> {
                               height: 20,
                               width: 20,
                               child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Se connecter'),
+                          : Text(tr('Se connecter')),
                     ),
                     TextButton(
                       onPressed: _busy ? null : _resetPassword,
-                      child: const Text('Mot de passe oublié ?'),
+                      child: Text(tr('Mot de passe oublié ?')),
                     ),
                   ],
                 ),

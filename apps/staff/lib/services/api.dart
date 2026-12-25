@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:resto_core/resto_core.dart';
 
 import 'firebase_config.dart';
 
@@ -24,7 +25,10 @@ class Api {
   Future<Map<String, dynamic>> _call(
       String name, Map<String, dynamic> data) async {
     try {
-      final result = await _functions.httpsCallable(name).call(data);
+      // La langue choisie : le serveur répond dans cette langue.
+      final result = await _functions
+          .httpsCallable(name)
+          .call(<String, dynamic>{...data, 'lang': appLanguage.value});
       final raw = result.data;
       return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
     } on FirebaseFunctionsException catch (e) {
@@ -33,7 +37,7 @@ class Api {
       if (d is Map && d['details'] is List) {
         details.addAll((d['details'] as List).map((x) => x.toString()));
       }
-      throw ApiException(e.message ?? 'Erreur inconnue (${e.code}).', details);
+      throw ApiException(e.message ?? tr('Erreur inconnue ({0}).', [e.code]), details);
     }
   }
 

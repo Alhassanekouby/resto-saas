@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 
 import 'cart.dart';
+import 'i18n.dart';
 
 /// Région des Cloud Functions (identique côté serveur).
 const String functionsRegion = 'europe-west1';
@@ -61,7 +62,8 @@ Future<OrderResult> sendOrderPayload(Map<String, dynamic> payload) async {
   try {
     final result = await FirebaseFunctions.instanceFor(region: functionsRegion)
         .httpsCallable('createOrder')
-        .call(payload);
+        // La langue choisie : les messages d'erreur reviennent dans cette langue.
+        .call(<String, dynamic>{...payload, 'lang': appLanguage.value});
     final data = Map<String, dynamic>.from(result.data as Map);
     return OrderResult(
       orderId: '${data['orderId']}',
@@ -71,7 +73,7 @@ Future<OrderResult> sendOrderPayload(Map<String, dynamic> payload) async {
   } on FirebaseFunctionsException catch (e) {
     final details = e.details;
     int? serverTotal;
-    final messages = <String>[e.message ?? 'Commande impossible (${e.code}).'];
+    final messages = <String>[e.message ?? tr('Commande impossible ({0}).', [e.code])];
     if (details is Map) {
       if (details['total'] is num) serverTotal = (details['total'] as num).toInt();
       if (details['details'] is List) {
@@ -82,7 +84,7 @@ Future<OrderResult> sendOrderPayload(Map<String, dynamic> payload) async {
   } catch (e) {
     if (e is OrderException) rethrow;
     // Échec avant même d'atteindre le serveur (connexion coupée…).
-    throw OrderException('Connexion impossible : $e', code: 'network');
+    throw OrderException(tr('Connexion impossible : {0}', [e]), code: 'network');
   }
 }
 

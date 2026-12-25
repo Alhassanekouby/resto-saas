@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/api.dart';
 import '../services/session.dart';
@@ -20,11 +21,12 @@ class CompaniesPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Administration SaaS — Entreprises clientes'),
+        title: Text(tr('Administration SaaS — Entreprises clientes')),
         actions: [
+          const LanguageButton(),
           Center(child: Text(session.user.email ?? '')),
           IconButton(
-            tooltip: 'Se déconnecter',
+            tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),
             onPressed: () => FirebaseAuth.instance.signOut(),
           ),
@@ -33,21 +35,21 @@ class CompaniesPage extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _create(context),
         icon: const Icon(Icons.add_business),
-        label: const Text('Nouvelle entreprise'),
+        label: Text(tr('Nouvelle entreprise')),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: companies,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(tr('Erreur : {0}', [snapshot.error])));
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final docs = snapshot.data!.docs;
           if (docs.isEmpty) {
-            return const Center(
-                child: Text('Aucune entreprise. Créez la première.'));
+            return Center(
+                child: Text(tr('Aucune entreprise. Créez la première.')));
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),
@@ -59,7 +61,7 @@ class CompaniesPage extends StatelessWidget {
                 leading: const Icon(Icons.business),
                 title: Text('${c['commercialName'] ?? ''}'),
                 subtitle: Text(
-                    '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? 'ID fiscal'} ${c['taxId'] ?? ''} · ${c['country'] ?? ''} · ${c['currency'] ?? ''}'),
+                    '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? tr('ID fiscal')} ${c['taxId'] ?? ''} · ${c['country'] ?? ''} · ${c['currency'] ?? ''}'),
                 trailing: Chip(
                     label: Text(subscriptionLabels[c['subscriptionStatus']] ??
                         '${c['subscriptionStatus'] ?? ''}')),
@@ -78,27 +80,27 @@ class CompaniesPage extends StatelessWidget {
     );
     if (result != null && context.mounted) {
       await showInvitationLink(
-          context, 'Entreprise créée', result['invitationLink']);
+          context, tr('Entreprise créée'), result['invitationLink']);
     }
   }
 }
 
 /// Statuts d'abonnement (cahier des charges, § 11).
-const Map<String, String> subscriptionLabels = {
-  'trial': 'Essai gratuit',
-  'active': 'Actif',
-  'pending_payment': 'En attente de paiement',
-  'payment_failed': 'Paiement échoué',
-  'suspended': 'Suspendu',
-  'cancelled': 'Résilié',
-  'expired': 'Expiré',
+Map<String, String> get subscriptionLabels => {
+  'trial': tr('Essai gratuit'),
+  'active': tr('Actif'),
+  'pending_payment': tr('En attente de paiement'),
+  'payment_failed': tr('Paiement échoué'),
+  'suspended': tr('Suspendu'),
+  'cancelled': tr('Résilié'),
+  'expired': tr('Expiré'),
 };
 
 /// Pays pris en charge (doit correspondre à functions/src/domain/countries.ts).
 const Map<String, ({String name, String taxIdLabel, String phoneHint})>
     supportedCountries = {
-  'GN': (name: 'Guinée', taxIdLabel: 'NIF', phoneHint: '+224 …'),
-  'SN': (name: 'Sénégal', taxIdLabel: 'NINEA', phoneHint: '+221 …'),
+  'GN': (name: tr('Guinée'), taxIdLabel: 'NIF', phoneHint: '+224 …'),
+  'SN': (name: tr('Sénégal'), taxIdLabel: 'NINEA', phoneHint: '+221 …'),
 };
 
 class _CreateCompanyDialog extends StatefulWidget {
@@ -126,35 +128,35 @@ class _CreateCompanyDialogState extends State<_CreateCompanyDialog> {
   Widget build(BuildContext context) {
     final country = supportedCountries[_country]!;
     return FormDialog(
-      title: 'Nouvelle entreprise',
-      submitLabel: 'Créer',
+      title: tr('Nouvelle entreprise'),
+      submitLabel: tr('Créer'),
       fieldsBuilder: (_) => [
         DropdownButtonFormField<String>(
           initialValue: _country,
-          decoration: const InputDecoration(labelText: 'Pays'),
+          decoration: InputDecoration(labelText: tr('Pays')),
           items: [
             for (final e in supportedCountries.entries)
               DropdownMenuItem(value: e.key, child: Text(e.value.name)),
           ],
           onChanged: (c) => setState(() => _country = c ?? _country),
         ),
-        requiredField(_legalName, 'Raison sociale'),
-        requiredField(_commercialName, 'Nom commercial'),
+        requiredField(_legalName, tr('Raison sociale')),
+        requiredField(_commercialName, tr('Nom commercial')),
         requiredField(_taxId, country.taxIdLabel, minLength: 5),
         requiredField(_rccm, 'RCCM', minLength: 5),
-        requiredField(_address, 'Adresse du siège', minLength: 5),
-        requiredField(_phone, 'Téléphone',
+        requiredField(_address, tr('Adresse du siège'), minLength: 5),
+        requiredField(_phone, tr('Téléphone'),
             minLength: 6,
             keyboardType: TextInputType.phone,
             hint: country.phoneHint),
-        requiredField(_email, 'E-mail de l\'entreprise',
+        requiredField(_email, tr('E-mail de l\'entreprise'),
             keyboardType: TextInputType.emailAddress),
-        requiredField(_representative, 'Responsable légal'),
+        requiredField(_representative, tr('Responsable légal')),
         const Divider(),
-        const Text('Administrateur du compte'),
-        requiredField(_adminFirst, 'Prénom', minLength: 1),
-        requiredField(_adminLast, 'Nom', minLength: 1),
-        requiredField(_adminEmail, 'E-mail de l\'administrateur',
+        Text(tr('Administrateur du compte')),
+        requiredField(_adminFirst, tr('Prénom'), minLength: 1),
+        requiredField(_adminLast, tr('Nom'), minLength: 1),
+        requiredField(_adminEmail, tr('E-mail de l\'administrateur'),
             keyboardType: TextInputType.emailAddress),
       ],
       onSubmit: () => Api.instance.createCompany({

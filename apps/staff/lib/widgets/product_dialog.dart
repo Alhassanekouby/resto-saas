@@ -1,11 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/api.dart';
 import '../services/catalog.dart';
 import '../services/money.dart';
 import '../services/session.dart';
 import 'form_dialog.dart';
+import 'translation_fields.dart';
 
 /// Ouvre le formulaire de création ou de modification d'un produit.
 Future<void> showProductDialog(
@@ -48,6 +50,8 @@ class _ProductDialogState extends State<_ProductDialog> {
   late final _name = TextEditingController(text: _initial['name'] as String?);
   late final _description =
       TextEditingController(text: _initial['description'] as String?);
+  late final _translations =
+      TranslationControllers(_initial['translations'], const ['name', 'description']);
   late final _price = TextEditingController(
       text: _initial['price'] != null ? '${_initial['price']}' : '');
   late final _promo = TextEditingController(
@@ -78,17 +82,17 @@ class _ProductDialogState extends State<_ProductDialog> {
 
   Future<Map<String, dynamic>> _save() async {
     final price = parseMoney(_price.text);
-    if (price == null) throw ApiException('Prix invalide.');
+    if (price == null) throw ApiException(tr('Prix invalide.'));
     final promo = _promo.text.trim().isEmpty ? null : parseMoney(_promo.text);
     if (_promo.text.trim().isNotEmpty && promo == null) {
-      throw ApiException('Prix promotionnel invalide.');
+      throw ApiException(tr('Prix promotionnel invalide.'));
     }
     if (promo != null && promo >= price) {
-      throw ApiException('Le prix promotionnel doit être inférieur au prix normal.');
+      throw ApiException(tr('Le prix promotionnel doit être inférieur au prix normal.'));
     }
     final prep = _prep.text.trim().isEmpty ? null : int.tryParse(_prep.text.trim());
     if (_prep.text.trim().isNotEmpty && (prep == null || prep < 0 || prep > 240)) {
-      throw ApiException('Temps de préparation : entre 0 et 240 minutes.');
+      throw ApiException(tr('Temps de préparation : entre 0 et 240 minutes.'));
     }
     for (final g in _groups) {
       final error = g.validate();
@@ -99,6 +103,7 @@ class _ProductDialogState extends State<_ProductDialog> {
     final data = <String, dynamic>{
       'name': _name.text.trim(),
       'description': _description.text.trim(),
+      'translations': _translations.toMap(),
       'categoryId': widget.categoryId,
       'price': price,
       'promoPrice': promo,
@@ -134,30 +139,31 @@ class _ProductDialogState extends State<_ProductDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return FormDialog(
-      title: widget.existing == null ? 'Nouveau produit' : 'Modifier le produit',
-      submitLabel: 'Enregistrer',
+      title: widget.existing == null ? tr('Nouveau produit') : tr('Modifier le produit'),
+      submitLabel: tr('Enregistrer'),
       onSubmit: _save,
       fieldsBuilder: (_) => [
-        requiredField(_name, 'Nom du produit', minLength: 1),
+        requiredField(_name, tr('Nom du produit'), minLength: 1),
         TextFormField(
           controller: _description,
-          decoration: const InputDecoration(labelText: 'Description'),
+          decoration: InputDecoration(labelText: tr('Description')),
           maxLines: 2,
         ),
+        _translations.build(),
         Row(children: [
           Expanded(
             child: TextFormField(
               controller: _price,
-              decoration: InputDecoration(labelText: 'Prix de vente TTC ($_currency)'),
+              decoration: InputDecoration(labelText: tr('Prix de vente TTC ({0})', [_currency])),
               keyboardType: TextInputType.number,
-              validator: (v) => parseMoney(v ?? '') == null ? 'Montant entier attendu' : null,
+              validator: (v) => parseMoney(v ?? '') == null ? tr('Montant entier attendu') : null,
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: TextFormField(
               controller: _promo,
-              decoration: InputDecoration(labelText: 'Prix promo ($_currency, facultatif)'),
+              decoration: InputDecoration(labelText: tr('Prix promo ({0}, facultatif)', [_currency])),
               keyboardType: TextInputType.number,
             ),
           ),
@@ -174,7 +180,7 @@ class _ProductDialogState extends State<_ProductDialog> {
                   DropdownMenuItem(
                       value: '${r['code']}', child: Text('${r['label']}')),
               ],
-              validator: (v) => v == null ? 'Choisissez un taux' : null,
+              validator: (v) => v == null ? tr('Choisissez un taux') : null,
               onChanged: (v) => setState(() => _vatRateCode = v ?? _vatRateCode),
             ),
           ),
@@ -182,22 +188,22 @@ class _ProductDialogState extends State<_ProductDialog> {
           Expanded(
             child: TextFormField(
               controller: _prep,
-              decoration: const InputDecoration(labelText: 'Préparation (min)'),
+              decoration: InputDecoration(labelText: tr('Préparation (min)')),
               keyboardType: TextInputType.number,
             ),
           ),
         ]),
         DropdownButtonFormField<String?>(
           initialValue: _station,
-          decoration: const InputDecoration(labelText: 'Poste de préparation'),
+          decoration: InputDecoration(labelText: tr('Poste de préparation')),
           items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('Aucun')),
+            DropdownMenuItem<String?>(value: null, child: Text(tr('Aucun'))),
             for (final e in stationLabels.entries)
               DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
           ],
           onChanged: (v) => setState(() => _station = v),
         ),
-        Text('Allergènes', style: theme.textTheme.titleSmall),
+        Text(tr('Allergènes'), style: theme.textTheme.titleSmall),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -213,20 +219,20 @@ class _ProductDialogState extends State<_ProductDialog> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Disponible à la commande'),
-          subtitle: const Text('Désactivez pour suspendre temporairement le plat.'),
+          title: Text(tr('Disponible à la commande')),
+          subtitle: Text(tr('Désactivez pour suspendre temporairement le plat.')),
           value: _available,
           onChanged: (v) => setState(() => _available = v),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Produit actif'),
-          subtitle: const Text('Un produit inactif disparaît du menu sans être supprimé.'),
+          title: Text(tr('Produit actif')),
+          subtitle: Text(tr('Un produit inactif disparaît du menu sans être supprimé.')),
           value: _active,
           onChanged: (v) => setState(() => _active = v),
         ),
         const Divider(),
-        Text('Options (taille, sauces, suppléments…)', style: theme.textTheme.titleSmall),
+        Text(tr('Options (taille, sauces, suppléments…)'), style: theme.textTheme.titleSmall),
         for (final g in _groups) _groupEditor(g),
         Align(
           alignment: Alignment.centerLeft,
@@ -234,7 +240,7 @@ class _ProductDialogState extends State<_ProductDialog> {
             onPressed: () => setState(() => _groups.add(
                 OptionGroup(name: '', options: [OptionChoice(name: '')]))),
             icon: const Icon(Icons.add),
-            label: const Text('Ajouter un groupe d\'options'),
+            label: Text(tr('Ajouter un groupe d\'options')),
           ),
         ),
       ],
@@ -255,7 +261,7 @@ class _ProductDialogState extends State<_ProductDialog> {
                 flex: 3,
                 child: TextFormField(
                   initialValue: g.name,
-                  decoration: const InputDecoration(labelText: 'Nom du groupe (ex. Sauce)'),
+                  decoration: InputDecoration(labelText: tr('Nom du groupe (ex. Sauce)')),
                   onChanged: (v) => g.name = v,
                 ),
               ),
@@ -264,7 +270,7 @@ class _ProductDialogState extends State<_ProductDialog> {
                 width: 70,
                 child: TextFormField(
                   initialValue: '${g.min}',
-                  decoration: const InputDecoration(labelText: 'Min'),
+                  decoration: InputDecoration(labelText: tr('Min')),
                   keyboardType: TextInputType.number,
                   onChanged: (v) => g.min = int.tryParse(v) ?? g.min,
                 ),
@@ -274,19 +280,19 @@ class _ProductDialogState extends State<_ProductDialog> {
                 width: 70,
                 child: TextFormField(
                   initialValue: '${g.max}',
-                  decoration: const InputDecoration(labelText: 'Max'),
+                  decoration: InputDecoration(labelText: tr('Max')),
                   keyboardType: TextInputType.number,
                   onChanged: (v) => g.max = int.tryParse(v) ?? g.max,
                 ),
               ),
               IconButton(
-                tooltip: 'Supprimer le groupe',
+                tooltip: tr('Supprimer le groupe'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() => _groups.remove(g)),
               ),
             ]),
             const SizedBox(height: 4),
-            Text('Min 0 = facultatif ; min 1 = choix obligatoire.',
+            Text(tr('Min 0 = facultatif ; min 1 = choix obligatoire.'),
                 style: Theme.of(context).textTheme.bodySmall),
             for (final o in g.options)
               Padding(
@@ -297,7 +303,7 @@ class _ProductDialogState extends State<_ProductDialog> {
                     flex: 3,
                     child: TextFormField(
                       initialValue: o.name,
-                      decoration: const InputDecoration(labelText: 'Choix'),
+                      decoration: InputDecoration(labelText: tr('Choix')),
                       onChanged: (v) => o.name = v,
                     ),
                   ),
@@ -306,13 +312,13 @@ class _ProductDialogState extends State<_ProductDialog> {
                     flex: 2,
                     child: TextFormField(
                       initialValue: '${o.price}',
-                      decoration: InputDecoration(labelText: 'Supplément ($_currency)'),
+                      decoration: InputDecoration(labelText: tr('Supplément ({0})', [_currency])),
                       keyboardType: TextInputType.number,
                       onChanged: (v) => o.price = parseMoney(v) ?? -1,
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Supprimer ce choix',
+                    tooltip: tr('Supprimer ce choix'),
                     icon: const Icon(Icons.close),
                     onPressed: () => setState(() => g.options.remove(o)),
                   ),
@@ -323,7 +329,7 @@ class _ProductDialogState extends State<_ProductDialog> {
               child: TextButton.icon(
                 onPressed: () => setState(() => g.options.add(OptionChoice(name: ''))),
                 icon: const Icon(Icons.add),
-                label: const Text('Ajouter un choix'),
+                label: Text(tr('Ajouter un choix')),
               ),
             ),
           ],

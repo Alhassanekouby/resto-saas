@@ -11,6 +11,7 @@ import { assertRefundable, paymentStatusOf, PaymentError } from '../domain/payme
 import { businessDate } from '../domain/orders';
 import { refundDelta } from '../domain/stats';
 import { addDailyStats } from '../lib/stats';
+import { localized } from '../i18n/translate';
 
 /**
  * $4 / scénarios 20 et 23 — Remboursement total ou partiel d'un paiement,
@@ -18,7 +19,7 @@ import { addDailyStats } from '../lib/stats';
  * Le remboursement sort de la caisse ouverte (espèces) ou repasse par le
  * prestataire (mobile money : immédiat avec le prestataire simulé).
  */
-export const refundPayment = onCall(async (request) => {
+export const refundPayment = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(refundPaymentSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -82,4 +83,4 @@ export const refundPayment = onCall(async (request) => {
     if (err instanceof PaymentError) throw new HttpsError('failed-precondition', err.message);
     throw err;
   }
-});
+}));

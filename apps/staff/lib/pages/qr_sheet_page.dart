@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:resto_core/resto_core.dart';
 import 'package:web/web.dart' as web;
 
 import '../services/firebase_config.dart';
@@ -27,14 +28,14 @@ class QrSheetPage extends StatelessWidget {
     final name = '${restaurant.data()?['name'] ?? ''}';
     return Scaffold(
       appBar: AppBar(
-        title: Text('QR codes · $name'),
+        title: Text(tr('QR codes · {0}', [name])),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
               onPressed: () => web.window.print(),
               icon: const Icon(Icons.print),
-              label: const Text('Imprimer'),
+              label: Text(tr('Imprimer')),
             ),
           ),
         ],
@@ -42,7 +43,7 @@ class QrSheetPage extends StatelessWidget {
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: restaurant.reference.collection('tables').snapshots(),
         builder: (context, s) {
-          if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+          if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
           if (!s.hasData) return const Center(child: CircularProgressIndicator());
           final labels = s.data!.docs.map((d) => '${d.data()['label']}').toList()..sort();
           return GridView.extent(
@@ -52,8 +53,8 @@ class QrSheetPage extends StatelessWidget {
             crossAxisSpacing: 16,
             childAspectRatio: 0.78,
             children: [
-              for (final label in labels) _card(context, name, 'Table $label', linkFor(label)),
-              _card(context, name, 'À emporter', linkFor(null)),
+              for (final label in labels) _card(context, name, tr('Table {0}', [label]), linkFor(label)),
+              _card(context, name, tr('À emporter'), linkFor(null)),
             ],
           );
         },
@@ -79,7 +80,7 @@ class QrSheetPage extends StatelessWidget {
                 errorCorrectionLevel: QrErrorCorrectLevel.M,
               ),
             ),
-            const Text('Scannez pour commander', style: TextStyle(color: Colors.black87)),
+            Text(tr('Scannez pour commander'), style: const TextStyle(color: Colors.black87)),
           ],
         ),
       ),

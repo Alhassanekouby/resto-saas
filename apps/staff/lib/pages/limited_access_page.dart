@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/session.dart';
 
@@ -10,13 +11,14 @@ class LimitedAccessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final role = roleLabels[session.role] ?? 'aucun rôle';
+    final role = roleLabels[session.role] ?? tr('aucun rôle');
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Resto SaaS'),
+        title: Text(tr('Resto SaaS')),
         actions: [
+          const LanguageButton(),
           IconButton(
-            tooltip: 'Se déconnecter',
+            tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),
             onPressed: () => FirebaseAuth.instance.signOut(),
           ),
@@ -26,8 +28,7 @@ class LimitedAccessPage extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'Connecté en tant que ${session.user.email} ($role).\n'
-            'Les écrans de votre poste seront disponibles prochainement.',
+            tr('Connecté en tant que {0} ({1}).\nLes écrans de votre poste seront disponibles prochainement.', [session.user.email, role]),
             textAlign: TextAlign.center,
           ),
         ),

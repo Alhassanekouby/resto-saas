@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/api.dart';
 
@@ -41,7 +42,7 @@ class _FormDialogState extends State<FormDialog> {
     } on ApiException catch (e) {
       setState(() => _error = e.toString());
     } catch (e) {
-      setState(() => _error = 'Erreur inattendue : $e');
+      setState(() => _error = tr('Erreur inattendue : {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -76,7 +77,7 @@ class _FormDialogState extends State<FormDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Annuler'),
+          child: Text(tr('Annuler')),
         ),
         FilledButton(
           onPressed: _busy ? null : _submit,
@@ -103,9 +104,9 @@ Widget requiredField(
     validator: (v) {
       final value = v?.trim() ?? '';
       if (optional && value.isEmpty) return null;
-      if (value.length < minLength) return 'Champ obligatoire';
+      if (value.length < minLength) return tr('Champ obligatoire');
       if (keyboardType == TextInputType.emailAddress && !value.contains('@')) {
-        return 'E-mail invalide';
+        return tr('E-mail invalide');
       }
       return null;
     },
@@ -125,12 +126,11 @@ Future<void> showInvitationLink(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'En développement, voici le lien qui permet à la personne de '
-              'choisir son mot de passe. En production, il sera envoyé par e-mail.',
+            Text(
+              tr('En développement, voici le lien qui permet à la personne de choisir son mot de passe. En production, il sera envoyé par e-mail.'),
             ),
             const SizedBox(height: 12),
-            SelectableText(link?.toString() ?? 'Aucun lien (hors émulateur).'),
+            SelectableText(link?.toString() ?? tr('Aucun lien (hors émulateur).')),
           ],
         ),
       ),

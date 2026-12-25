@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 import 'package:web/web.dart' as web;
 
 import 'chime.dart';
@@ -88,7 +89,7 @@ class _DisplayPageState extends State<DisplayPage> {
           stream: _board,
           builder: (context, s) {
             if (s.hasError) {
-              return Center(child: Text('Écran indisponible : ${s.error}',
+              return Center(child: Text(tr('Écran indisponible : {0}', [s.error]),
                   style: const TextStyle(color: Colors.white)));
             }
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
@@ -138,7 +139,7 @@ class _DisplayPageState extends State<DisplayPage> {
                           if (_soundOn) _chime(); // test du son
                         },
                         icon: Icon(_soundOn ? Icons.volume_up : Icons.volume_off),
-                        label: Text(_soundOn ? 'Son activé' : 'Activer le son'),
+                        label: Text(_soundOn ? tr('Son activé') : tr('Activer le son')),
                       ),
                     ],
                   ),
@@ -148,11 +149,11 @@ class _DisplayPageState extends State<DisplayPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: _column(context, 'En préparation', preparing,
+                        child: _column(context, tr('En préparation'), preparing,
                             const Color(0xFF1E4D3F), Colors.white70),
                       ),
                       Expanded(
-                        child: _column(context, 'Prêtes', ready,
+                        child: _column(context, tr('Prêtes'), ready,
                             const Color(0xFF2E7D32), Colors.white),
                       ),
                     ],

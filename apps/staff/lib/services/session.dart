@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:resto_core/resto_core.dart';
 
 /// Ce que l'application sait de l'utilisateur connecté,
 /// lu dans les custom claims posés par les Cloud Functions.
@@ -41,12 +42,12 @@ class Session {
 }
 
 /// Libellés des rôles affichés à l'écran.
-const Map<String, String> roleLabels = {
-  'super_admin': 'Super administrateur',
-  'company_admin': 'Administrateur',
-  'owner': 'Propriétaire',
-  'manager': 'Gérant',
-  'server': 'Serveur',
-  'cook': 'Cuisinier',
-  'cashier': 'Caissier',
+Map<String, String> get roleLabels => {
+  'super_admin': tr('Super administrateur'),
+  'company_admin': tr('Administrateur'),
+  'owner': tr('Propriétaire'),
+  'manager': tr('Gérant'),
+  'server': tr('Serveur'),
+  'cook': tr('Cuisinier'),
+  'cashier': tr('Caissier'),
 };

@@ -5,13 +5,14 @@ import { requireCaller, parseInput, enforce } from '../lib/callable';
 import { markOrderServedSchema } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { canMarkServed } from '../domain/board';
+import { localized } from '../i18n/translate';
 
 const FLOOR_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'] as const;
 
 /**
  * La commande prête a été remise au client : elle disparaît de l'écran public.
  */
-export const markOrderServed = onCall(async (request) => {
+export const markOrderServed = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(markOrderServedSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, FLOOR_ROLES));
@@ -38,4 +39,4 @@ export const markOrderServed = onCall(async (request) => {
     tx.delete(restaurantRef.collection('public_board').doc(orderRef.id));
     return { status: 'served' };
   });
-});
+}));

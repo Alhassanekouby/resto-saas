@@ -28,6 +28,9 @@ class _KioskPageState extends State<KioskPage> {
   Timer? _timer;
   int _session = 0; // change à chaque client : repart d'un panier vide
 
+  /// Langue de la borne : chaque client peut changer, la borne y revient ensuite.
+  final String _defaultLanguage = appLanguage.value;
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -50,6 +53,7 @@ class _KioskPageState extends State<KioskPage> {
       _session++;
     });
     _timer?.cancel();
+    appLanguage.value = _defaultLanguage;
   }
 
   void _start(String orderType) {
@@ -74,17 +78,19 @@ class _KioskPageState extends State<KioskPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Bienvenue', style: theme.textTheme.displayMedium),
+                    const LanguageButton(),
+                    const SizedBox(height: 16),
+                    Text(tr('Bienvenue'), style: theme.textTheme.displayMedium),
                     const SizedBox(height: 8),
-                    Text('Touchez l\'écran pour commander', style: theme.textTheme.titleLarge),
+                    Text(tr('Touchez l\'écran pour commander'), style: theme.textTheme.titleLarge),
                     const SizedBox(height: 48),
                     Wrap(
                       spacing: 32,
                       runSpacing: 24,
                       alignment: WrapAlignment.center,
                       children: [
-                        _bigChoice(context, Icons.restaurant, 'Sur place', () => _start('dine_in')),
-                        _bigChoice(context, Icons.takeout_dining, 'À emporter', () => _start('takeaway')),
+                        _bigChoice(context, Icons.restaurant, tr('Sur place'), () => _start('dine_in')),
+                        _bigChoice(context, Icons.takeout_dining, tr('À emporter'), () => _start('takeaway')),
                       ],
                     ),
                   ],
@@ -98,7 +104,7 @@ class _KioskPageState extends State<KioskPage> {
                     child: TextButton.icon(
                       onPressed: _backToWelcome,
                       icon: const Icon(Icons.close),
-                      label: const Text('Annuler ma commande'),
+                      label: Text(tr('Annuler ma commande')),
                     ),
                   ),
                   Expanded(
@@ -122,15 +128,15 @@ class _KioskPageState extends State<KioskPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Merci !', style: theme.textTheme.displayMedium),
+                    Text(tr('Merci !'), style: theme.textTheme.displayMedium),
                     const SizedBox(height: 16),
-                    const Text('Votre numéro de commande'),
+                    Text(tr('Votre numéro de commande')),
                     Text(_result?.displayNumber ?? '', style: theme.textTheme.displayLarge),
                     const SizedBox(height: 16),
-                    const Text('Surveillez l\'écran : votre numéro s\'affichera quand ce sera prêt.',
+                    Text(tr('Surveillez l\'écran : votre numéro s\'affichera quand ce sera prêt.'),
                         textAlign: TextAlign.center),
                     const SizedBox(height: 32),
-                    FilledButton(onPressed: _backToWelcome, child: const Text('Terminer')),
+                    FilledButton(onPressed: _backToWelcome, child: Text(tr('Terminer'))),
                   ],
                 ),
               ),

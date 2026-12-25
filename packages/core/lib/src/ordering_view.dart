@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'cart.dart';
+import 'i18n.dart';
 import 'catalog.dart';
 import 'money.dart';
 import 'offline.dart';
@@ -94,12 +95,12 @@ class _OrderingViewState extends State<OrderingView> {
       }
       if (!mounted) return;
       final extra = e.serverTotal != null
-          ? '\nNouveau total : ${formatMoney(e.serverTotal!, currency)}'
+          ? tr('\nNouveau total : {0}', [formatMoney(e.serverTotal!, currency)])
           : '';
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Commande non envoyée'),
+          title: Text(tr('Commande non envoyée')),
           content: Text('${e.message}$extra'),
           actions: [
             FilledButton(
@@ -115,12 +116,12 @@ class _OrderingViewState extends State<OrderingView> {
 
   Future<void> _queue(OrderQueue queue, Map<String, dynamic> payload, String currency) async {
     final where = widget.tableLabel != null && widget.tableLabel!.isNotEmpty
-        ? 'Table ${widget.tableLabel}'
-        : (widget.orderType == 'takeaway' ? 'À emporter' : 'Sur place');
+        ? tr('Table {0}', [widget.tableLabel])
+        : (widget.orderType == 'takeaway' ? tr('À emporter') : tr('Sur place'));
     final name = _customerName.text.trim();
     final order = PendingOrder(
       payload: payload,
-      label: '$where${name.isNotEmpty ? ' · $name' : ''} · ${_cart.itemCount} article(s)',
+      label: tr('{0}{1} · {2} article(s)', [where, name.isNotEmpty ? ' · $name' : '', _cart.itemCount]),
       total: _cart.total,
       currency: currency,
       createdAt: DateTime.now(),
@@ -137,14 +138,14 @@ class _OrderingViewState extends State<OrderingView> {
       future: _restaurant,
       builder: (context, restaurantSnap) {
         if (restaurantSnap.hasError) {
-          return const Center(child: Text('Ce restaurant est introuvable ou fermé.'));
+          return Center(child: Text(tr('Ce restaurant est introuvable ou fermé.')));
         }
         if (!restaurantSnap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         final restaurant = restaurantSnap.data!.data();
         if (restaurant == null) {
-          return const Center(child: Text('Ce restaurant est introuvable ou fermé.'));
+          return Center(child: Text(tr('Ce restaurant est introuvable ou fermé.')));
         }
         final currency = '${restaurant['currency'] ?? ''}';
 
@@ -155,7 +156,7 @@ class _OrderingViewState extends State<OrderingView> {
               stream: _products,
               builder: (context, prodSnap) {
                 if (catSnap.hasError || prodSnap.hasError) {
-                  return Center(child: Text('Erreur : ${catSnap.error ?? prodSnap.error}'));
+                  return Center(child: Text(tr('Erreur : {0}', [catSnap.error ?? prodSnap.error])));
                 }
                 if (!catSnap.hasData || !prodSnap.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -195,8 +196,8 @@ class _OrderingViewState extends State<OrderingView> {
           child: Text(
             [
               '${restaurant['name'] ?? ''}',
-              if (widget.tableLabel != null) 'Table ${widget.tableLabel}',
-              if (widget.orderType == 'takeaway') 'À emporter',
+              if (widget.tableLabel != null) tr('Table {0}', [widget.tableLabel]),
+              if (widget.orderType == 'takeaway') tr('À emporter'),
             ].join(' · '),
             style: Theme.of(context).textTheme.titleLarge,
           ),
@@ -211,7 +212,7 @@ class _OrderingViewState extends State<OrderingView> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ChoiceChip(
-                    label: Text('${c.data()['name']}'),
+                    label: Text(localizedField(c.data(), 'name')),
                     selected: c.id == selected,
                     onSelected: (_) => setState(() => _categoryId = c.id),
                   ),
@@ -221,7 +222,7 @@ class _OrderingViewState extends State<OrderingView> {
         ),
         Expanded(
           child: visible.isEmpty
-              ? const Center(child: Text('Aucun produit dans cette catégorie.'))
+              ? Center(child: Text(tr('Aucun produit dans cette catégorie.')))
               : ListView(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
                   children: [
@@ -266,7 +267,7 @@ class _OrderingViewState extends State<OrderingView> {
                       ),
                     ),
                     child: Text(
-                        'Voir le panier (${_cart.itemCount}) · ${formatMoney(_cart.total, currency)}'),
+                        tr('Voir le panier ({0}) · {1}', [_cart.itemCount, formatMoney(_cart.total, currency)])),
                   ),
           ),
         ),
@@ -286,11 +287,11 @@ class _OrderingViewState extends State<OrderingView> {
             if (p.description.isNotEmpty) Text(p.description),
             if (p.allergens.isNotEmpty)
               Text(
-                'Allergènes : ${p.allergens.map((a) => allergenLabels[a] ?? a).join(', ')}',
+                tr('Allergènes : {0}', [p.allergens.map((a) => allergenLabels[a] ?? a).join(', ')]),
                 style: theme.textTheme.bodySmall,
               ),
             if (!p.available)
-              Text('Indisponible pour le moment',
+              Text(tr('Indisponible pour le moment'),
                   style: TextStyle(color: theme.colorScheme.error)),
           ],
         ),
@@ -326,11 +327,11 @@ class _OrderingViewState extends State<OrderingView> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text('Panier', style: Theme.of(context).textTheme.titleLarge),
+            child: Text(tr('Panier'), style: Theme.of(context).textTheme.titleLarge),
           ),
           Expanded(
             child: _cart.isEmpty
-                ? const Center(child: Text('Votre panier est vide.'))
+                ? Center(child: Text(tr('Votre panier est vide.')))
                 : ListView(
                     children: [
                       for (final l in _cart.lines)
@@ -345,13 +346,13 @@ class _OrderingViewState extends State<OrderingView> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                tooltip: 'Retirer un',
+                                tooltip: tr('Retirer un'),
                                 icon: const Icon(Icons.remove_circle_outline),
                                 onPressed: () => _cart.setQuantity(l, l.quantity - 1),
                               ),
                               Text('${l.quantity}'),
                               IconButton(
-                                tooltip: 'Ajouter un',
+                                tooltip: tr('Ajouter un'),
                                 icon: const Icon(Icons.add_circle_outline),
                                 onPressed: () => _cart.setQuantity(l, l.quantity + 1),
                               ),
@@ -366,9 +367,9 @@ class _OrderingViewState extends State<OrderingView> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 controller: _customerName,
-                decoration: const InputDecoration(
-                  labelText: 'Votre prénom (facultatif)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Votre prénom (facultatif)'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
@@ -389,7 +390,7 @@ class _OrderingViewState extends State<OrderingView> {
               child: _sending
                   ? const SizedBox(
                       height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text('Commander · ${formatMoney(_cart.total, currency)}'),
+                  : Text(tr('Commander · {0}', [formatMoney(_cart.total, currency)])),
             ),
           ),
         ],
@@ -474,8 +475,7 @@ class _ProductOptionsDialogState extends State<_ProductOptionsDialog> {
               for (final g in p.optionGroups) ...[
                 const SizedBox(height: 16),
                 Text(
-                  '${g.name} · ${g.min > 0 ? 'obligatoire' : 'facultatif'}'
-                  '${g.max > 1 ? ' (jusqu\'à ${g.max})' : ''}',
+                  '${g.name} · ${g.min > 0 ? 'obligatoire' : 'facultatif'}' '${g.max > 1 ? tr(' (jusqu\'à {0})', [g.max]) : ''}',
                   style: theme.textTheme.titleSmall,
                 ),
                 for (final o in g.options)
@@ -495,9 +495,9 @@ class _ProductOptionsDialogState extends State<_ProductOptionsDialog> {
               TextField(
                 controller: _note,
                 maxLength: 140,
-                decoration: const InputDecoration(
-                  labelText: 'Remarque (ex. sans piment)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: tr('Remarque (ex. sans piment)'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               Row(
@@ -523,7 +523,7 @@ class _ProductOptionsDialogState extends State<_ProductOptionsDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annuler')),
+            child: Text(tr('Annuler'))),
         FilledButton(
           onPressed: missing != null
               ? null
@@ -534,8 +534,8 @@ class _ProductOptionsDialogState extends State<_ProductOptionsDialog> {
                     note: _note.text.trim().isEmpty ? null : _note.text.trim(),
                   )),
           child: Text(missing != null
-              ? 'Choisissez : ${missing.name}'
-              : 'Ajouter · ${formatMoney(_total, widget.currency)}'),
+              ? tr('Choisissez : {0}', [missing.name])
+              : tr('Ajouter · {0}', [formatMoney(_total, widget.currency)])),
         ),
       ],
     );

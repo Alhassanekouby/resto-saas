@@ -6,6 +6,7 @@ import { updateKitchenTaskSchema } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { nextTaskStatus, orderStatusFromTasks, TaskStatus } from '../domain/kitchen';
 import { boardStatusFor } from '../domain/board';
+import { localized } from '../i18n/translate';
 
 const KITCHEN_ROLES = ['company_admin', 'owner', 'manager', 'cook'] as const;
 
@@ -14,7 +15,7 @@ const KITCHEN_ROLES = ['company_admin', 'owner', 'manager', 'cook'] as const;
  * La commande passe « en préparation », puis « prête » quand tous
  * les postes ont terminé.
  */
-export const updateKitchenTask = onCall(async (request) => {
+export const updateKitchenTask = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(updateKitchenTaskSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, KITCHEN_ROLES));
@@ -83,4 +84,4 @@ export const updateKitchenTask = onCall(async (request) => {
 
     return { taskStatus: newStatus, orderStatus: rank.includes(current) ? orderStatus : current };
   });
-});
+}));

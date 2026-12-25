@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/session.dart';
 
@@ -43,7 +44,7 @@ class _AccessibleRestaurantsState extends State<AccessibleRestaurants> {
       return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: all,
         builder: (context, s) {
-          if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+          if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
           if (!s.hasData) return const Center(child: CircularProgressIndicator());
           // Copie typée : la liste d'origine est une List<QueryDocumentSnapshot>,
           // ce qui casse firstWhere(orElse: …) côté web.
@@ -54,7 +55,7 @@ class _AccessibleRestaurantsState extends State<AccessibleRestaurants> {
     return FutureBuilder<List<RestaurantDoc>>(
       future: _own,
       builder: (context, s) {
-        if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+        if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
         return widget.builder(
             context, <RestaurantDoc>[...s.data!.where((d) => d.exists)]);

@@ -35,6 +35,9 @@ Projet dirigé par Alhassane DIALLO. Pays pilote : Guinée (franc guinéen, GNF)
 | **Sprint 7** — Tableau de bord (CA, panier moyen, TVA, moyens de paiement, produits, caisses) | `apps/staff/lib/pages/dashboard_page.dart`, `tests/rules/dashboard.rules.test.ts` | R1 |
 | **Sprint 7** — Mode hors ligne : cache local et commandes mises en attente | `packages/core/lib/src/offline.dart`, `apps/staff/lib/services/offline_queue.dart`, `apps/staff/lib/widgets/offline_banner.dart` | O1 |
 | **Sprint 7** — Annulation par le serveur (onglet Commandes) | `apps/staff/lib/pages/orders_page.dart` | $4, scénario 19 |
+| **Langues** — Écrans en français, anglais, espagnol et portugais (sélecteur 🌐, langue du navigateur par défaut) | `packages/core/lib/src/i18n.dart`, `packages/core/lib/src/translations.dart` | — |
+| **Langues** — Messages du serveur traduits | `functions/src/i18n/` | — |
+| **Langues** — Menu multilingue (traductions saisies par le restaurant) | `apps/staff/lib/widgets/translation_fields.dart`, `firestore.rules` | — |
 | **Sprint 2** — Onglet Menu (catégories, produits, options, disponibilité) | `apps/staff/lib/pages/menu_page.dart`, `apps/staff/lib/widgets/product_dialog.dart` | M1, M2 |
 
 Back-office Flutter Web : `apps/staff` (connexion, entreprises, établissements, employés).
@@ -116,3 +119,15 @@ que le vrai webhook `paymentWebhook`. Un paiement n'est jamais validé sans sign
 Pour brancher un vrai opérateur : implémenter `MobileMoneyProvider` dans
 `functions/src/payments/provider.ts` et stocker `PAYMENT_WEBHOOK_SECRET` dans Secret Manager.
 Aucune donnée de carte n'est stockée ; seuls les 4 derniers chiffres du téléphone sont conservés.
+
+## Langues (français, anglais, espagnol, portugais)
+
+- Au premier lancement, l'application prend la langue du navigateur (français sinon).
+  Le bouton 🌐 permet de changer ; le choix est mémorisé sur l'appareil.
+- Un lien client peut imposer la langue : `?c=…&r=…&t=5&lang=en` (utile pour l'écran public).
+- Le code est écrit en français : chaque texte affiché passe par `tr('texte français')`.
+  Pour ajouter un texte, ajoutez sa traduction dans `packages/core/lib/src/translations.dart`
+  (sinon il s'affiche en français).
+- Les messages du serveur sont traduits dans `functions/src/i18n/messages.ts`.
+- Le menu : nom et description de chaque plat, nom des catégories, saisis dans les 4 langues
+  depuis le back-office (bloc « Traductions »). Les options des plats restent dans la langue principale.

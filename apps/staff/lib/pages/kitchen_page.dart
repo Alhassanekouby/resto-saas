@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/api.dart';
 import '../services/catalog.dart';
@@ -21,7 +22,7 @@ class KitchenTab extends StatelessWidget {
       session: session,
       company: company,
       builder: (context, restaurants) => restaurants.isEmpty
-          ? const Center(child: Text('Aucun établissement accessible.'))
+          ? Center(child: Text(tr('Aucun établissement accessible.')))
           : _KitchenBoard(session: session, restaurants: restaurants),
     );
   }
@@ -110,7 +111,7 @@ class _KitchenBoardState extends State<_KitchenBoard> {
                   width: 240,
                   child: DropdownButtonFormField<String>(
                     initialValue: _restaurant.id,
-                    decoration: const InputDecoration(labelText: 'Établissement'),
+                    decoration: InputDecoration(labelText: tr('Établissement')),
                     items: [
                       for (final r in widget.restaurants)
                         DropdownMenuItem(value: r.id, child: Text('${r.data()?['name']}')),
@@ -122,7 +123,7 @@ class _KitchenBoardState extends State<_KitchenBoard> {
                   ),
                 ),
               ChoiceChip(
-                label: const Text('Tous les postes'),
+                label: Text(tr('Tous les postes')),
                 selected: _station == null,
                 onSelected: (_) => setState(() {
                   _station = null;
@@ -146,7 +147,7 @@ class _KitchenBoardState extends State<_KitchenBoard> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _tasks,
             builder: (context, s) {
-              if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+              if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
               // Les plus anciennes d'abord (tri côté application).
               final tasks = [...s.data!.docs]..sort((a, b) {
@@ -155,7 +156,7 @@ class _KitchenBoardState extends State<_KitchenBoard> {
                   return (ta?.millisecondsSinceEpoch ?? 0).compareTo(tb?.millisecondsSinceEpoch ?? 0);
                 });
               if (tasks.isEmpty) {
-                return const Center(child: Text('Aucune commande en attente. 👨‍🍳'));
+                return Center(child: Text(tr('Aucune commande en attente. 👨‍🍳')));
               }
               return GridView.extent(
                 maxCrossAxisExtent: 360,
@@ -188,8 +189,8 @@ class _KitchenBoardState extends State<_KitchenBoard> {
             : theme.colorScheme.primary;
 
     final where = d['tableLabel'] != null
-        ? 'Table ${d['tableLabel']}'
-        : (d['orderType'] == 'takeaway' ? 'À emporter' : 'Sur place');
+        ? tr('Table {0}', [d['tableLabel']])
+        : (d['orderType'] == 'takeaway' ? tr('À emporter') : tr('Sur place'));
     final items = (d['items'] as List? ?? const []).whereType<Map>().toList();
 
     return Card(
@@ -204,15 +205,14 @@ class _KitchenBoardState extends State<_KitchenBoard> {
           children: [
             Row(
               children: [
-                Text('n° ${d['displayNumber']}', style: theme.textTheme.headlineSmall),
+                Text(tr('n° {0}', [d['displayNumber']]), style: theme.textTheme.headlineSmall),
                 const Spacer(),
-                Text('$minutes min', style: theme.textTheme.titleMedium?.copyWith(color: edge)),
+                Text(tr('{0} min', [minutes]), style: theme.textTheme.titleMedium?.copyWith(color: edge)),
               ],
             ),
-            Text('$where · ${stationLabels[d['station']] ?? d['station']}'
-                '${d['customerName'] != null ? ' · ${d['customerName']}' : ''}'),
+            Text('$where · ${stationLabels[d['station']] ?? d['station']}' '${d['customerName'] != null ? ' · ${d['customerName']}' : ''}'),
             if (d['orderNote'] != null)
-              Text('Note : ${d['orderNote']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+              Text(tr('Note : {0}', [d['orderNote']]), style: const TextStyle(fontStyle: FontStyle.italic)),
             const Divider(),
             Expanded(
               child: ListView(
@@ -229,7 +229,7 @@ class _KitchenBoardState extends State<_KitchenBoard> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         color: theme.colorScheme.errorContainer,
                         child: Text(
-                          '⚠ Allergènes : ${(i['allergens'] as List).map((a) => allergenLabels[a] ?? a).join(', ')}',
+                          tr('⚠ Allergènes : {0}', [(i['allergens'] as List).map((a) => allergenLabels[a] ?? a).join(', ')]),
                           style: TextStyle(
                               color: theme.colorScheme.onErrorContainer, fontWeight: FontWeight.bold),
                         ),
@@ -242,12 +242,12 @@ class _KitchenBoardState extends State<_KitchenBoard> {
             if (status == 'pending')
               OutlinedButton(
                 onPressed: busy ? null : () => _act(t, 'start'),
-                child: const Text('Commencer'),
+                child: Text(tr('Commencer')),
               ),
             const SizedBox(height: 6),
             FilledButton(
               onPressed: busy ? null : () => _act(t, 'done'),
-              child: Text(status == 'in_progress' ? 'En cours · Marquer prêt' : 'Prêt'),
+              child: Text(status == 'in_progress' ? tr('En cours · Marquer prêt') : tr('Prêt')),
             ),
           ],
         ),
@@ -266,11 +266,12 @@ class KitchenPage extends StatelessWidget {
     final company = FirebaseFirestore.instance.collection('companies').doc(session.companyId);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cuisine'),
+        title: Text(tr('Cuisine')),
         actions: [
+          const LanguageButton(),
           Center(child: Text('${session.user.email} · ${roleLabels[session.role] ?? ''}')),
           IconButton(
-            tooltip: 'Se déconnecter',
+            tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),
             onPressed: () => FirebaseAuth.instance.signOut(),
           ),

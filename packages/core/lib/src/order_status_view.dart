@@ -2,16 +2,17 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'money.dart';
+import 'i18n.dart';
 
 /// Statuts de commande affichés aux clients et au personnel.
-const Map<String, String> orderStatusLabels = {
-  'new': 'Reçue',
-  'accepted': 'Acceptée',
-  'preparing': 'En préparation',
-  'ready': 'Prête',
-  'served': 'Servie',
-  'completed': 'Terminée',
-  'cancelled': 'Annulée',
+Map<String, String> get orderStatusLabels => {
+  'new': tr('Reçue'),
+  'accepted': tr('Acceptée'),
+  'preparing': tr('En préparation'),
+  'ready': tr('Prête'),
+  'served': tr('Servie'),
+  'completed': tr('Terminée'),
+  'cancelled': tr('Annulée'),
 };
 
 /// Suivi en temps réel d'une commande par le client.
@@ -28,7 +29,7 @@ class OrderStatusView extends StatelessWidget {
       stream: orderRef.snapshots(),
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Text('Suivi indisponible : ${snap.error}'));
+          return Center(child: Text(tr('Suivi indisponible : {0}', [snap.error])));
         }
         final o = snap.data?.data();
         if (o == null) return const Center(child: CircularProgressIndicator());
@@ -43,7 +44,7 @@ class OrderStatusView extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                Text('Commande n°', textAlign: TextAlign.center,
+                Text(tr('Commande n°'), textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium),
                 Text('${o['displayNumber']}', textAlign: TextAlign.center,
                     style: theme.textTheme.displayLarge),
@@ -57,8 +58,8 @@ class OrderStatusView extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   status == 'ready'
-                      ? 'Votre commande est prête !'
-                      : 'Gardez cette page ouverte : elle se met à jour toute seule.',
+                      ? tr('Votre commande est prête !')
+                      : tr('Gardez cette page ouverte : elle se met à jour toute seule.'),
                   textAlign: TextAlign.center,
                 ),
                 const Divider(height: 32),
@@ -76,12 +77,12 @@ class OrderStatusView extends StatelessWidget {
                   ),
                 const Divider(),
                 ListTile(
-                  title: const Text('Total TTC'),
+                  title: Text(tr('Total TTC')),
                   trailing: Text(formatMoney((o['total'] as num).toInt(), currency),
                       style: theme.textTheme.titleLarge),
                 ),
                 Text(
-                  'dont TVA : ${formatMoney((o['vatTotal'] as num? ?? 0).toInt(), currency)}',
+                  tr('dont TVA : {0}', [formatMoney((o['vatTotal'] as num? ?? 0).toInt(), currency)]),
                   textAlign: TextAlign.end,
                   style: theme.textTheme.bodySmall,
                 ),
@@ -89,7 +90,7 @@ class OrderStatusView extends StatelessWidget {
                   const SizedBox(height: 24),
                   OutlinedButton(
                     onPressed: onNewOrder,
-                    child: const Text('Commander autre chose'),
+                    child: Text(tr('Commander autre chose')),
                   ),
                 ],
               ],

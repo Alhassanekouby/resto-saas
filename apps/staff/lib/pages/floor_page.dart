@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/api.dart';
 import '../services/session.dart';
@@ -19,16 +20,16 @@ class FloorTab extends StatelessWidget {
       session: session,
       company: company,
       builder: (context, restaurants) => restaurants.isEmpty
-          ? const Center(child: Text('Aucun établissement accessible.'))
+          ? Center(child: Text(tr('Aucun établissement accessible.')))
           : _Floor(session: session, restaurants: restaurants),
     );
   }
 }
 
-const Map<String, String> tableStatusLabels = {
-  'free': 'Libre',
-  'occupied': 'Occupée',
-  'cleaning': 'À nettoyer',
+Map<String, String> get tableStatusLabels => {
+  'free': tr('Libre'),
+  'occupied': tr('Occupée'),
+  'cleaning': tr('À nettoyer'),
 };
 
 final RegExp tableLabelPattern = RegExp(r'^[A-Za-z0-9 -]{1,12}$');
@@ -79,25 +80,25 @@ class _FloorState extends State<_Floor> {
     await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: existing == null ? 'Nouvelle table' : 'Modifier la table',
-        submitLabel: 'Enregistrer',
+        title: existing == null ? tr('Nouvelle table') : tr('Modifier la table'),
+        submitLabel: tr('Enregistrer'),
         fieldsBuilder: (_) => [
           TextFormField(
             controller: label,
-            decoration: const InputDecoration(
-                labelText: 'Numéro ou nom de table', hintText: 'ex. 12, T3, Terrasse 2'),
+            decoration: InputDecoration(
+                labelText: tr('Numéro ou nom de table'), hintText: tr('ex. 12, T3, Terrasse 2')),
             validator: (v) => tableLabelPattern.hasMatch(v?.trim() ?? '')
                 ? null
-                : 'Lettres, chiffres, espaces et tirets ; 12 caractères maximum',
+                : tr('Lettres, chiffres, espaces et tirets ; 12 caractères maximum'),
           ),
-          requiredField(zone, 'Zone (facultatif, ex. Terrasse)', optional: true),
+          requiredField(zone, tr('Zone (facultatif, ex. Terrasse)'), optional: true),
           TextFormField(
             controller: seats,
-            decoration: const InputDecoration(labelText: 'Places (facultatif)'),
+            decoration: InputDecoration(labelText: tr('Places (facultatif)')),
             keyboardType: TextInputType.number,
             validator: (v) => (v == null || v.isEmpty || (int.tryParse(v) ?? 0) > 0)
                 ? null
-                : 'Nombre entier positif',
+                : tr('Nombre entier positif'),
           ),
         ],
         onSubmit: () async {
@@ -105,7 +106,7 @@ class _FloorState extends State<_Floor> {
           // Deux tables ne peuvent pas porter le même numéro (QR code).
           final same = await tables.where('label', isEqualTo: labelValue).get();
           if (same.docs.any((t) => t.id != existing?.id)) {
-            throw ApiException('La table « $labelValue » existe déjà.');
+            throw ApiException(tr('La table « {0} » existe déjà.', [labelValue]));
           }
           final data = <String, dynamic>{
             'label': labelValue,
@@ -168,7 +169,7 @@ class _FloorState extends State<_Floor> {
                   width: 260,
                   child: DropdownButtonFormField<String>(
                     initialValue: restaurant.id,
-                    decoration: const InputDecoration(labelText: 'Établissement'),
+                    decoration: InputDecoration(labelText: tr('Établissement')),
                     items: [
                       for (final r in widget.restaurants)
                         DropdownMenuItem(value: r.id, child: Text('${r.data()?['name']}')),
@@ -180,7 +181,7 @@ class _FloorState extends State<_Floor> {
                 FilledButton.tonalIcon(
                   onPressed: () => _editTable(),
                   icon: const Icon(Icons.add),
-                  label: const Text('Table'),
+                  label: Text(tr('Table')),
                 ),
               if (_canEdit)
                 OutlinedButton.icon(
@@ -191,7 +192,7 @@ class _FloorState extends State<_Floor> {
                     ),
                   )),
                   icon: const Icon(Icons.qr_code_2),
-                  label: const Text('QR codes à imprimer'),
+                  label: Text(tr('QR codes à imprimer')),
                 ),
             ],
           ),
@@ -207,7 +208,7 @@ class _FloorState extends State<_Floor> {
                   key: ValueKey('tables-${restaurant.id}'),
                   stream: restaurant.reference.collection('tables').snapshots(),
                   builder: (context, s) {
-                    if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+                    if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
                     if (!s.hasData) return const Center(child: CircularProgressIndicator());
                     final tables = [...s.data!.docs]..sort((a, b) =>
                         '${a.data()['zone'] ?? ''}${a.data()['label']}'
@@ -215,13 +216,13 @@ class _FloorState extends State<_Floor> {
                     if (tables.isEmpty) {
                       return Center(
                         child: Text(_canEdit
-                            ? 'Aucune table. Ajoutez-en avec le bouton « Table ».'
-                            : 'Aucune table configurée.'),
+                            ? tr('Aucune table. Ajoutez-en avec le bouton « Table ».')
+                            : tr('Aucune table configurée.')),
                       );
                     }
                     final byZone = <String, List<QueryDocumentSnapshot<Map<String, dynamic>>>>{};
                     for (final t in tables) {
-                      byZone.putIfAbsent('${t.data()['zone'] ?? 'Salle'}', () => []).add(t);
+                      byZone.putIfAbsent('${t.data()['zone'] ?? tr('Salle')}', () => []).add(t);
                     }
                     return ListView(
                       padding: const EdgeInsets.all(12),
@@ -253,26 +254,26 @@ class _FloorState extends State<_Floor> {
                       .where('status', isEqualTo: 'ready')
                       .snapshots(),
                   builder: (context, s) {
-                    if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+                    if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
                     if (!s.hasData) return const Center(child: CircularProgressIndicator());
                     final orders = s.data!.docs;
                     return ListView(
                       padding: const EdgeInsets.all(12),
                       children: [
-                        Text('Prêtes à servir (${orders.length})',
+                        Text(tr('Prêtes à servir ({0})', [orders.length]),
                             style: theme.textTheme.titleMedium),
                         const SizedBox(height: 8),
-                        if (orders.isEmpty) const Text('Aucune commande prête.'),
+                        if (orders.isEmpty) Text(tr('Aucune commande prête.')),
                         for (final o in orders)
                           Card(
                             child: ListTile(
-                              title: Text('n° ${o.data()['displayNumber']}'),
+                              title: Text(tr('n° {0}', [o.data()['displayNumber']])),
                               subtitle: Text(o.data()['tableLabel'] != null
-                                  ? 'Table ${o.data()['tableLabel']}'
-                                  : (o.data()['customerName'] ?? 'À emporter').toString()),
+                                  ? tr('Table {0}', [o.data()['tableLabel']])
+                                  : (o.data()['customerName'] ?? tr('À emporter')).toString()),
                               trailing: FilledButton(
                                 onPressed: () => _served(o),
-                                child: const Text('Remise'),
+                                child: Text(tr('Remise')),
                               ),
                             ),
                           ),
@@ -301,7 +302,7 @@ class _FloorState extends State<_Floor> {
           borderRadius: BorderRadius.circular(12),
         ),
         child: PopupMenuButton<String>(
-          tooltip: 'Changer le statut',
+          tooltip: tr('Changer le statut'),
           onSelected: (value) {
             if (value == 'edit') {
               _editTable(existing: t);
@@ -313,14 +314,14 @@ class _FloorState extends State<_Floor> {
             for (final e in tableStatusLabels.entries)
               PopupMenuItem(value: e.key, child: Text(e.value)),
             if (_canEdit) const PopupMenuDivider(),
-            if (_canEdit) const PopupMenuItem(value: 'edit', child: Text('Modifier…')),
+            if (_canEdit) PopupMenuItem(value: 'edit', child: Text(tr('Modifier…'))),
           ],
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('${d['label']}', style: Theme.of(context).textTheme.headlineSmall),
-                if (d['seats'] != null) Text('${d['seats']} places'),
+                if (d['seats'] != null) Text(tr('{0} places', [d['seats']])),
                 const SizedBox(height: 4),
                 Text(tableStatusLabels[status] ?? status,
                     style: TextStyle(color: color, fontWeight: FontWeight.bold)),

@@ -7,12 +7,13 @@ import { getOrCreateUser, assertFreeOrSameCompany, invitationLinkForDev } from '
 import { createCompanySchema } from '../domain/schemas';
 import { canCreateCompany } from '../domain/permissions';
 import { getCountry } from '../domain/countries';
+import { localized } from '../i18n/translate';
 
 /**
  * F1 — Le super administrateur crée une entreprise cliente
  * et son administrateur.
  */
-export const createCompany = onCall(async (request) => {
+export const createCompany = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   enforce(canCreateCompany(caller.claims));
   const input = parseInput(createCompanySchema, request.data);
@@ -110,4 +111,4 @@ export const createCompany = onCall(async (request) => {
     adminUid: user.uid,
     invitationLink: await invitationLinkForDev(input.admin.email),
   };
-});
+}));

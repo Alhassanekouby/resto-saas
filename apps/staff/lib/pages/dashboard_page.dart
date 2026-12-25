@@ -60,10 +60,10 @@ class PeriodStats {
   }
 }
 
-const Map<String, String> channelLabels = {
-  'qr': 'QR code',
-  'waiter': 'Serveur',
-  'kiosk': 'Borne',
+Map<String, String> get channelLabels => {
+  'qr': tr('QR code'),
+  'waiter': tr('Serveur'),
+  'kiosk': tr('Borne'),
 };
 
 /// R1 — Tableau de bord du chiffre d'affaires (responsables uniquement).
@@ -78,7 +78,7 @@ class DashboardTab extends StatelessWidget {
       session: session,
       company: company,
       builder: (context, restaurants) => restaurants.isEmpty
-          ? const Center(child: Text('Aucun établissement accessible.'))
+          ? Center(child: Text(tr('Aucun établissement accessible.')))
           : _Dashboard(restaurants: restaurants),
     );
   }
@@ -147,7 +147,7 @@ class _DashboardState extends State<_Dashboard> {
                 width: 260,
                 child: DropdownButtonFormField<String>(
                   initialValue: _restaurant.id,
-                  decoration: const InputDecoration(labelText: 'Établissement'),
+                  decoration: InputDecoration(labelText: tr('Établissement')),
                   items: [
                     for (final r in widget.restaurants)
                       DropdownMenuItem(value: r.id, child: Text('${r.data()?['name'] ?? r.id}')),
@@ -156,10 +156,10 @@ class _DashboardState extends State<_Dashboard> {
                 ),
               ),
             SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 1, label: Text('Aujourd\'hui')),
-                ButtonSegment(value: 7, label: Text('7 jours')),
-                ButtonSegment(value: 30, label: Text('30 jours')),
+              segments: [
+                ButtonSegment(value: 1, label: Text(tr('Aujourd\'hui'))),
+                ButtonSegment(value: 7, label: Text(tr('7 jours'))),
+                ButtonSegment(value: 30, label: Text(tr('30 jours'))),
               ],
               selected: {_days},
               onSelectionChanged: (s) => setState(() => _days = s.first),
@@ -170,7 +170,7 @@ class _DashboardState extends State<_Dashboard> {
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _stats,
           builder: (context, s) {
-            if (s.hasError) return Text('Erreur : ${s.error}');
+            if (s.hasError) return Text(tr('Erreur : {0}', [s.error]));
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
             final stats = PeriodStats();
             for (final d in s.data!.docs) {
@@ -185,16 +185,16 @@ class _DashboardState extends State<_Dashboard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Wrap(spacing: 12, runSpacing: 12, children: [
-                  _Kpi('Chiffre d\'affaires net', m(stats.revenue), Icons.payments),
-                  _Kpi('Commandes', '${stats.ordersCount}', Icons.receipt_long),
-                  _Kpi('Panier moyen', m(stats.averageBasket), Icons.shopping_basket),
-                  _Kpi('TVA collectée', m(stats.vatCollected), Icons.account_balance),
-                  _Kpi('Remboursements', m(stats.refundsTotal), Icons.undo),
-                  _Kpi('Annulations', '${stats.cancelledCount}', Icons.cancel_outlined),
+                  _Kpi(tr('Chiffre d\'affaires net'), m(stats.revenue), Icons.payments),
+                  _Kpi(tr('Commandes'), '${stats.ordersCount}', Icons.receipt_long),
+                  _Kpi(tr('Panier moyen'), m(stats.averageBasket), Icons.shopping_basket),
+                  _Kpi(tr('TVA collectée'), m(stats.vatCollected), Icons.account_balance),
+                  _Kpi(tr('Remboursements'), m(stats.refundsTotal), Icons.undo),
+                  _Kpi(tr('Annulations'), '${stats.cancelledCount}', Icons.cancel_outlined),
                 ]),
                 if (_days > 1) ...[
                   const SizedBox(height: 24),
-                  Text('Chiffre d\'affaires par jour',
+                  Text(tr('Chiffre d\'affaires par jour'),
                       style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 8),
                   SizedBox(
@@ -230,8 +230,8 @@ class _DashboardState extends State<_Dashboard> {
                   ]),
                 ],
                 const SizedBox(height: 24),
-                Text('Par moyen de paiement', style: Theme.of(context).textTheme.titleMedium),
-                if (stats.byMethod.isEmpty) const Text('Aucun encaissement sur la période.'),
+                Text(tr('Par moyen de paiement'), style: Theme.of(context).textTheme.titleMedium),
+                if (stats.byMethod.isEmpty) Text(tr('Aucun encaissement sur la période.')),
                 for (final e in stats.byMethod.entries)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -249,19 +249,19 @@ class _DashboardState extends State<_Dashboard> {
                     ]),
                   ),
                 const SizedBox(height: 24),
-                Text('Commandes par canal', style: Theme.of(context).textTheme.titleMedium),
+                Text(tr('Commandes par canal'), style: Theme.of(context).textTheme.titleMedium),
                 Wrap(spacing: 8, children: [
                   for (final e in stats.byChannel.entries)
                     Chip(label: Text('${channelLabels[e.key] ?? e.key} : ${e.value}')),
                 ]),
                 const SizedBox(height: 24),
-                Text('Produits les plus vendus', style: Theme.of(context).textTheme.titleMedium),
-                if (products.isEmpty) const Text('Aucune commande soldée sur la période.'),
+                Text(tr('Produits les plus vendus'), style: Theme.of(context).textTheme.titleMedium),
+                if (products.isEmpty) Text(tr('Aucune commande soldée sur la période.')),
                 for (final p in products.take(10))
                   ListTile(
                     dense: true,
                     title: Text(p.name),
-                    subtitle: Text('${p.quantity} vendu(s)'),
+                    subtitle: Text(tr('{0} vendu(s)', [p.quantity])),
                     trailing: Text(m(p.amount)),
                   ),
               ],
@@ -269,13 +269,13 @@ class _DashboardState extends State<_Dashboard> {
           },
         ),
         const SizedBox(height: 24),
-        Text('Dernières sessions de caisse', style: Theme.of(context).textTheme.titleMedium),
+        Text(tr('Dernières sessions de caisse'), style: Theme.of(context).textTheme.titleMedium),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _sessions,
           builder: (context, s) {
-            if (s.hasError) return Text('Erreur : ${s.error}');
+            if (s.hasError) return Text(tr('Erreur : {0}', [s.error]));
             if (!s.hasData) return const LinearProgressIndicator();
-            if (s.data!.docs.isEmpty) return const Text('Aucune session de caisse.');
+            if (s.data!.docs.isEmpty) return Text(tr('Aucune session de caisse.'));
             return Column(children: [
               for (final d in s.data!.docs)
                 Builder(builder: (context) {
@@ -285,15 +285,13 @@ class _DashboardState extends State<_Dashboard> {
                   return ListTile(
                     dense: true,
                     leading: Icon(closed ? Icons.lock : Icons.lock_open),
-                    title: Text('${x['businessDate'] ?? ''} · '
-                        '${closed ? 'clôturée' : 'ouverte'}'),
+                    title: Text('${x['businessDate'] ?? ''} · ' '${closed ? tr('clôturée') : 'ouverte'}'),
                     subtitle: closed
-                        ? Text('Attendu ${m(_int((x['report'] as Map?)?['expectedCash']))} · '
-                            'compté ${m(_int(x['countedCash']))}')
-                        : Text('Fond de caisse ${m(_int(x['openingFloat']))}'),
+                        ? Text(tr('Attendu {0} · compté {1}', [m(_int((x['report'] as Map?)?['expectedCash'])), m(_int(x['countedCash']))]))
+                        : Text(tr('Fond de caisse {0}', [m(_int(x['openingFloat']))])),
                     trailing: closed
                         ? Text(
-                            diff == 0 ? 'Sans écart' : 'Écart ${m(diff)}',
+                            diff == 0 ? tr('Sans écart') : tr('Écart {0}', [m(diff)]),
                             style: TextStyle(
                                 color: diff == 0 ? null : Colors.red,
                                 fontWeight: FontWeight.w600),

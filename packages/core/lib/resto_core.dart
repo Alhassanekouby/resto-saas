@@ -3,6 +3,7 @@ library;
 
 export 'src/cart.dart';
 export 'src/catalog.dart';
+export 'src/i18n.dart';
 export 'src/money.dart';
 export 'src/offline.dart';
 export 'src/order_api.dart';

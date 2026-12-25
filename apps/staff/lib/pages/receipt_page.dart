@@ -16,24 +16,24 @@ class ReceiptPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ticket de caisse'),
+        title: Text(tr('Ticket de caisse')),
         actions: [
           TextButton.icon(
             onPressed: () => web.window.print(),
             icon: const Icon(Icons.print),
-            label: const Text('Imprimer'),
+            label: Text(tr('Imprimer')),
           ),
         ],
       ),
       body: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         future: receiptRef.get(),
         builder: (context, s) {
-          if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+          if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
           final r = s.data?.data();
           if (r == null) {
             return Center(
                 child: s.hasData
-                    ? const Text('Ticket introuvable.')
+                    ? Text(tr('Ticket introuvable.'))
                     : const CircularProgressIndicator());
           }
           final seller = Map<String, dynamic>.from((r['seller'] as Map?) ?? const {});
@@ -73,15 +73,15 @@ class ReceiptPage extends StatelessWidget {
                       if (seller['address'] != null)
                         Text('${seller['address']}', textAlign: TextAlign.center, style: mono),
                       if (seller['phone'] != null)
-                        Text('Tél. ${seller['phone']}', textAlign: TextAlign.center, style: mono),
+                        Text(tr('Tél. {0}', [seller['phone']]), textAlign: TextAlign.center, style: mono),
                       Text('${seller['taxIdLabel']} : ${seller['taxId']}',
                           textAlign: TextAlign.center, style: mono),
                       Text('RCCM : ${seller['rccm']}', textAlign: TextAlign.center, style: mono),
                       const Divider(color: Colors.black54),
-                      row('Ticket n°', '${r['number']}', bold: true),
-                      row('Date', _date('${r['issuedAt']}')),
-                      row('Commande', 'n° ${r['orderNumber']}'),
-                      if (r['tableLabel'] != null) row('Table', '${r['tableLabel']}'),
+                      row(tr('Ticket n°'), '${r['number']}', bold: true),
+                      row(tr('Date'), _date('${r['issuedAt']}')),
+                      row(tr('Commande'), tr('n° {0}', [r['orderNumber']])),
+                      if (r['tableLabel'] != null) row(tr('Table'), '${r['tableLabel']}'),
                       const Divider(color: Colors.black54),
                       for (final l in (r['lines'] as List? ?? const [])) ...[
                         row('${(l as Map)['quantity']} × ${l['name']}', m(l['lineTotal'])),
@@ -91,18 +91,18 @@ class ReceiptPage extends StatelessWidget {
                       const Divider(color: Colors.black54),
                       for (final v in (r['vatBreakdown'] as List? ?? const []))
                         row(
-                          'TVA ${(_int((v as Map)['basisPoints']) / 100).toStringAsFixed(_int(v['basisPoints']) % 100 == 0 ? 0 : 2)} % sur ${m(v['base'])}',
+                          tr('TVA {0} % sur {1}', [(_int((v as Map)['basisPoints']) / 100).toStringAsFixed(_int(v['basisPoints']) % 100 == 0 ? 0 : 2), m(v['base'])]),
                           m(v['vat']),
                         ),
-                      row('Total TVA', m(r['vatTotal'])),
+                      row(tr('Total TVA'), m(r['vatTotal'])),
                       row('TOTAL TTC', m(r['total']), bold: true),
                       const Divider(color: Colors.black54),
                       for (final p in (r['payments'] as List? ?? const []))
                         row(paymentMethodLabels[(p as Map)['method']] ?? '${p['method']}',
                             m(p['amount'])),
-                      if (_int(r['change']) > 0) row('Monnaie rendue', m(r['change'])),
+                      if (_int(r['change']) > 0) row(tr('Monnaie rendue'), m(r['change'])),
                       const SizedBox(height: 12),
-                      Text('Merci de votre visite !', textAlign: TextAlign.center, style: mono),
+                      Text(tr('Merci de votre visite !'), textAlign: TextAlign.center, style: mono),
                     ],
                   ),
                 ),

@@ -11,19 +11,19 @@ import '../widgets/form_dialog.dart';
 import 'receipt_page.dart';
 
 /// Libellés des moyens de paiement.
-const Map<String, String> paymentMethodLabels = {
-  'cash': 'Espèces',
-  'orange_money': 'Orange Money',
-  'mtn_momo': 'MTN MoMo',
+Map<String, String> get paymentMethodLabels => {
+  'cash': tr('Espèces'),
+  'orange_money': tr('Orange Money'),
+  'mtn_momo': tr('MTN MoMo'),
 };
 
 /// Libellés du statut de paiement (indépendant du statut de préparation).
-const Map<String, String> paymentStatusLabels = {
-  'unpaid': 'À payer',
-  'partially_paid': 'Payée en partie',
-  'paid': 'Payée',
-  'partially_refunded': 'Remboursée en partie',
-  'refunded': 'Remboursée',
+Map<String, String> get paymentStatusLabels => {
+  'unpaid': tr('À payer'),
+  'partially_paid': tr('Payée en partie'),
+  'paid': tr('Payée'),
+  'partially_refunded': tr('Remboursée en partie'),
+  'refunded': tr('Remboursée'),
 };
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
@@ -40,7 +40,7 @@ class CashierTab extends StatelessWidget {
       session: session,
       company: company,
       builder: (context, restaurants) => restaurants.isEmpty
-          ? const Center(child: Text('Aucun établissement accessible.'))
+          ? Center(child: Text(tr('Aucun établissement accessible.')))
           : _Cashier(session: session, restaurants: restaurants),
     );
   }
@@ -92,14 +92,14 @@ class _CashierState extends State<_Cashier> {
     await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Ouvrir la caisse',
-        submitLabel: 'Ouvrir',
+        title: tr('Ouvrir la caisse'),
+        submitLabel: tr('Ouvrir'),
         fieldsBuilder: (_) => [
           TextFormField(
             controller: float,
-            decoration: InputDecoration(labelText: 'Fond de caisse compté ($_currency)'),
+            decoration: InputDecoration(labelText: tr('Fond de caisse compté ({0})', [_currency])),
             keyboardType: TextInputType.number,
-            validator: (v) => parseMoney(v ?? '') == null ? 'Montant invalide' : null,
+            validator: (v) => parseMoney(v ?? '') == null ? tr('Montant invalide') : null,
           ),
         ],
         onSubmit: () => Api.instance.openCashSession({
@@ -116,21 +116,20 @@ class _CashierState extends State<_Cashier> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Clôturer la caisse',
-        submitLabel: 'Clôturer définitivement',
+        title: tr('Clôturer la caisse'),
+        submitLabel: tr('Clôturer définitivement'),
         fieldsBuilder: (_) => [
-          const Text('Comptez les espèces présentes dans le tiroir. '
-              'Une caisse clôturée ne peut plus être modifiée.'),
+          Text(tr('Comptez les espèces présentes dans le tiroir. Une caisse clôturée ne peut plus être modifiée.')),
           const SizedBox(height: 12),
           TextFormField(
             controller: counted,
-            decoration: InputDecoration(labelText: 'Espèces comptées ($_currency)'),
+            decoration: InputDecoration(labelText: tr('Espèces comptées ({0})', [_currency])),
             keyboardType: TextInputType.number,
-            validator: (v) => parseMoney(v ?? '') == null ? 'Montant invalide' : null,
+            validator: (v) => parseMoney(v ?? '') == null ? tr('Montant invalide') : null,
           ),
           TextFormField(
             controller: note,
-            decoration: const InputDecoration(labelText: 'Commentaire (facultatif)'),
+            decoration: InputDecoration(labelText: tr('Commentaire (facultatif)')),
             maxLength: 300,
           ),
         ],
@@ -160,7 +159,7 @@ class _CashierState extends State<_Cashier> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: DropdownButtonFormField<String>(
               initialValue: _restaurant.id,
-              decoration: const InputDecoration(labelText: 'Établissement'),
+              decoration: InputDecoration(labelText: tr('Établissement')),
               items: [
                 for (final r in widget.restaurants)
                   DropdownMenuItem(value: r.id, child: Text('${r.data()?['name'] ?? r.id}')),
@@ -171,7 +170,7 @@ class _CashierState extends State<_Cashier> {
         StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
           stream: _state,
           builder: (context, s) {
-            if (s.hasError) return ListTile(title: Text('Erreur : ${s.error}'));
+            if (s.hasError) return ListTile(title: Text(tr('Erreur : {0}', [s.error])));
             final sessionId = s.data?.data()?['openSessionId'] as String?;
             final theme = Theme.of(context);
             return Card(
@@ -181,20 +180,20 @@ class _CashierState extends State<_Cashier> {
                   : theme.colorScheme.primaryContainer,
               child: ListTile(
                 leading: Icon(sessionId == null ? Icons.lock : Icons.point_of_sale),
-                title: Text(sessionId == null ? 'Caisse fermée' : 'Caisse ouverte'),
+                title: Text(sessionId == null ? tr('Caisse fermée') : tr('Caisse ouverte')),
                 subtitle: Text(sessionId == null
-                    ? 'Ouvrez la caisse pour encaisser.'
-                    : 'Session $sessionId'),
+                    ? tr('Ouvrez la caisse pour encaisser.')
+                    : tr('Session {0}', [sessionId])),
                 trailing: sessionId == null
                     ? FilledButton.icon(
                         onPressed: _openSession,
                         icon: const Icon(Icons.lock_open),
-                        label: const Text('Ouvrir la caisse'),
+                        label: Text(tr('Ouvrir la caisse')),
                       )
                     : OutlinedButton.icon(
                         onPressed: () => _closeSession(sessionId),
                         icon: const Icon(Icons.lock),
-                        label: const Text('Clôturer'),
+                        label: Text(tr('Clôturer')),
                       ),
               ),
             );
@@ -204,7 +203,7 @@ class _CashierState extends State<_Cashier> {
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _orders,
             builder: (context, s) {
-              if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+              if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
               final toPay = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
               final done = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
@@ -222,11 +221,11 @@ class _CashierState extends State<_Cashier> {
               return ListView(
                 padding: const EdgeInsets.only(bottom: 24),
                 children: [
-                  _header(context, 'À encaisser (${toPay.length})'),
+                  _header(context, tr('À encaisser ({0})', [toPay.length])),
                   if (toPay.isEmpty)
-                    const ListTile(title: Text('Aucune commande à encaisser.')),
+                    ListTile(title: Text(tr('Aucune commande à encaisser.'))),
                   for (final d in toPay) _orderTile(d),
-                  _header(context, 'Payées ou annulées'),
+                  _header(context, tr('Payées ou annulées')),
                   for (final d in done) _orderTile(d),
                 ],
               );
@@ -249,15 +248,15 @@ class _CashierState extends State<_Cashier> {
     final net = _int(o['paidAmount']) - _int(o['refundedAmount']);
     final cancelled = o['status'] == 'cancelled';
     final where = o['orderType'] == 'takeaway'
-        ? 'À emporter'
-        : (o['tableLabel'] != null ? 'Table ${o['tableLabel']}' : 'Sur place');
+        ? tr('À emporter')
+        : (o['tableLabel'] != null ? tr('Table {0}', [o['tableLabel']]) : tr('Sur place'));
     return ListTile(
       leading: CircleAvatar(child: Text('${o['displayNumber'] ?? ''}')),
       title: Text('${formatMoney(total, currency)} · $where'),
       subtitle: Text([
         orderStatusLabels[o['status']] ?? '${o['status']}',
-        cancelled ? 'Annulée' : (paymentStatusLabels[o['paymentStatus']] ?? 'À payer'),
-        if (!cancelled && net > 0 && net < total) 'reste ${formatMoney(total - net, currency)}',
+        cancelled ? tr('Annulée') : (paymentStatusLabels[o['paymentStatus']] ?? tr('À payer')),
+        if (!cancelled && net > 0 && net < total) tr('reste {0}', [formatMoney(total - net, currency)]),
       ].join(' · ')),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -283,35 +282,34 @@ class _ReportDialog extends StatelessWidget {
     final diff = _int(report['difference']);
     String m(Object? v) => formatMoney(_int(v), currency);
     return AlertDialog(
-      title: const Text('Caisse clôturée'),
+      title: Text(tr('Caisse clôturée')),
       content: SizedBox(
         width: 380,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _row('Fond de caisse', m(report['openingFloat'])),
+            _row(tr('Fond de caisse'), m(report['openingFloat'])),
             for (final e in totals.entries)
               _row(paymentMethodLabels[e.key] ?? e.key, m(e.value)),
             const Divider(),
-            _row('Espèces encaissées', m(report['cashIn'])),
-            _row('Espèces remboursées', m(report['cashOut'])),
-            _row('Espèces attendues', m(report['expectedCash'])),
-            _row('Espèces comptées', m(report['countedCash'])),
+            _row(tr('Espèces encaissées'), m(report['cashIn'])),
+            _row(tr('Espèces remboursées'), m(report['cashOut'])),
+            _row(tr('Espèces attendues'), m(report['expectedCash'])),
+            _row(tr('Espèces comptées'), m(report['countedCash'])),
             const Divider(),
             _row(
-              diff == 0 ? 'Écart' : (diff < 0 ? 'Écart (manque)' : 'Écart (excédent)'),
+              diff == 0 ? tr('Écart') : (diff < 0 ? tr('Écart (manque)') : tr('Écart (excédent)')),
               m(diff),
               color: diff == 0 ? null : Colors.red,
             ),
             const SizedBox(height: 8),
-            Text('${_int(report['paymentsCount'])} paiement(s), '
-                '${_int(report['refundsCount'])} remboursement(s).'),
+            Text(tr('{0} paiement(s), {1} remboursement(s).', [_int(report['paymentsCount']), _int(report['refundsCount'])])),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fermer')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Fermer'))),
       ],
     );
   }
@@ -376,34 +374,34 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Paiement en espèces',
-        submitLabel: 'Encaisser',
+        title: tr('Paiement en espèces'),
+        submitLabel: tr('Encaisser'),
         fieldsBuilder: (_) => [
-          Text('Reste à payer : ${formatMoney(remaining, currency)}'),
+          Text(tr('Reste à payer : {0}', [formatMoney(remaining, currency)])),
           const SizedBox(height: 8),
           TextFormField(
             controller: amount,
             decoration: InputDecoration(
-                labelText: 'Montant encaissé ($currency)',
-                helperText: 'Moins que le reste = paiement en plusieurs fois'),
+                labelText: tr('Montant encaissé ({0})', [currency]),
+                helperText: tr('Moins que le reste = paiement en plusieurs fois')),
             keyboardType: TextInputType.number,
             validator: (v) {
               final n = parseMoney(v ?? '');
-              if (n == null || n <= 0) return 'Montant invalide';
-              if (n > remaining) return 'Supérieur au reste à payer';
+              if (n == null || n <= 0) return tr('Montant invalide');
+              if (n > remaining) return tr('Supérieur au reste à payer');
               return null;
             },
           ),
           TextFormField(
             controller: tendered,
             decoration: InputDecoration(
-                labelText: 'Somme remise par le client ($currency, facultatif)'),
+                labelText: tr('Somme remise par le client ({0}, facultatif)', [currency])),
             keyboardType: TextInputType.number,
             validator: (v) {
               if (v == null || v.trim().isEmpty) return null;
               final t = parseMoney(v);
               final n = parseMoney(amount.text) ?? 0;
-              if (t == null || t < n) return 'Inférieure au montant encaissé';
+              if (t == null || t < n) return tr('Inférieure au montant encaissé');
               return null;
             },
           ),
@@ -420,8 +418,8 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     if (result == null) return;
     final change = _int(result['change']);
     _toast(change > 0
-        ? 'Encaissé. Monnaie à rendre : ${formatMoney(change, currency)}'
-        : 'Paiement encaissé.');
+        ? tr('Encaissé. Monnaie à rendre : {0}', [formatMoney(change, currency)])
+        : tr('Paiement encaissé.'));
   }
 
   Future<void> _mobile(int remaining, String currency) async {
@@ -432,35 +430,35 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Paiement mobile money',
-        submitLabel: 'Envoyer la demande',
+        title: tr('Paiement mobile money'),
+        submitLabel: tr('Envoyer la demande'),
         fieldsBuilder: (_) => [
           DropdownButtonFormField<String>(
             initialValue: method,
-            decoration: const InputDecoration(labelText: 'Opérateur'),
-            items: const [
-              DropdownMenuItem(value: 'orange_money', child: Text('Orange Money')),
-              DropdownMenuItem(value: 'mtn_momo', child: Text('MTN MoMo')),
+            decoration: InputDecoration(labelText: tr('Opérateur')),
+            items: [
+              DropdownMenuItem(value: 'orange_money', child: Text(tr('Orange Money'))),
+              DropdownMenuItem(value: 'mtn_momo', child: Text(tr('MTN MoMo'))),
             ],
             onChanged: (v) => method = v ?? method,
           ),
           TextFormField(
             controller: phone,
-            decoration: const InputDecoration(labelText: 'Téléphone du client'),
+            decoration: InputDecoration(labelText: tr('Téléphone du client')),
             keyboardType: TextInputType.phone,
             validator: (v) => RegExp(r'^\+?\d{8,15}$')
                     .hasMatch((v ?? '').replaceAll(RegExp(r'[\s.-]'), ''))
                 ? null
-                : 'Numéro invalide',
+                : tr('Numéro invalide'),
           ),
           TextFormField(
             controller: amount,
-            decoration: InputDecoration(labelText: 'Montant ($currency)'),
+            decoration: InputDecoration(labelText: tr('Montant ({0})', [currency])),
             keyboardType: TextInputType.number,
             validator: (v) {
               final n = parseMoney(v ?? '');
-              if (n == null || n <= 0) return 'Montant invalide';
-              if (n > remaining) return 'Supérieur au reste à payer';
+              if (n == null || n <= 0) return tr('Montant invalide');
+              if (n > remaining) return tr('Supérieur au reste à payer');
               return null;
             },
           ),
@@ -476,7 +474,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
       ),
     );
     if (result == null) return;
-    _toast((result['instructions'] as String?) ?? 'Demande envoyée, en attente du client.');
+    _toast((result['instructions'] as String?) ?? tr('Demande envoyée, en attente du client.'));
   }
 
   Future<void> _refund(String paymentId, int refundable, String currency) async {
@@ -486,27 +484,27 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Rembourser',
-        submitLabel: 'Rembourser',
+        title: tr('Rembourser'),
+        submitLabel: tr('Rembourser'),
         fieldsBuilder: (_) => [
           TextFormField(
             controller: amount,
             decoration: InputDecoration(
-                labelText: 'Montant ($currency)',
-                helperText: 'Maximum ${formatMoney(refundable, currency)}'),
+                labelText: tr('Montant ({0})', [currency]),
+                helperText: tr('Maximum {0}', [formatMoney(refundable, currency)])),
             keyboardType: TextInputType.number,
             validator: (v) {
               final n = parseMoney(v ?? '');
-              if (n == null || n <= 0) return 'Montant invalide';
-              if (n > refundable) return 'Supérieur au montant remboursable';
+              if (n == null || n <= 0) return tr('Montant invalide');
+              if (n > refundable) return tr('Supérieur au montant remboursable');
               return null;
             },
           ),
           TextFormField(
             controller: reason,
-            decoration: const InputDecoration(labelText: 'Motif (obligatoire)'),
+            decoration: InputDecoration(labelText: tr('Motif (obligatoire)')),
             maxLength: 200,
-            validator: (v) => (v ?? '').trim().length < 3 ? 'Motif obligatoire' : null,
+            validator: (v) => (v ?? '').trim().length < 3 ? tr('Motif obligatoire') : null,
           ),
         ],
         onSubmit: () => Api.instance.refundPayment({
@@ -518,7 +516,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         }),
       ),
     ).then((r) {
-      if (r != null) _toast('Remboursement enregistré.');
+      if (r != null) _toast(tr('Remboursement enregistré.'));
     });
   }
 
@@ -527,16 +525,15 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Annuler la commande',
-        submitLabel: 'Annuler la commande',
+        title: tr('Annuler la commande'),
+        submitLabel: tr('Annuler la commande'),
         fieldsBuilder: (_) => [
-          const Text('La commande reste dans l\'historique. '
-              'Les tickets cuisine et l\'écran public sont mis à jour.'),
+          Text(tr('La commande reste dans l\'historique. Les tickets cuisine et l\'écran public sont mis à jour.')),
           TextFormField(
             controller: reason,
-            decoration: const InputDecoration(labelText: 'Motif (obligatoire)'),
+            decoration: InputDecoration(labelText: tr('Motif (obligatoire)')),
             maxLength: 200,
-            validator: (v) => (v ?? '').trim().length < 3 ? 'Motif obligatoire' : null,
+            validator: (v) => (v ?? '').trim().length < 3 ? tr('Motif obligatoire') : null,
           ),
         ],
         onSubmit: () => Api.instance.cancelOrder({
@@ -546,7 +543,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         }),
       ),
     ).then((r) {
-      if (r != null) _toast('Commande annulée.');
+      if (r != null) _toast(tr('Commande annulée.'));
     });
   }
 
@@ -560,7 +557,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
           return Scaffold(
             appBar: AppBar(),
             body: Center(
-                child: s.hasError ? Text('Erreur : ${s.error}') : const CircularProgressIndicator()),
+                child: s.hasError ? Text(tr('Erreur : {0}', [s.error])) : const CircularProgressIndicator()),
           );
         }
         final currency = (o['currency'] as String?) ?? '';
@@ -574,7 +571,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text('Commande n° ${o['displayNumber']}'),
+            title: Text(tr('Commande n° {0}', [o['displayNumber']])),
             actions: [
               if (receiptNumber != null)
                 TextButton.icon(
@@ -586,7 +583,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                     ),
                   )),
                   icon: const Icon(Icons.receipt_long),
-                  label: Text('Ticket $receiptNumber'),
+                  label: Text(tr('Ticket {0}', [receiptNumber])),
                 ),
             ],
           ),
@@ -611,24 +608,21 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final l in lines)
-                            Text('${(l as Map)['quantity']} × ${l['name']}   '
-                                '${m(_int(l['lineTotal']))}'),
+                            Text('${(l as Map)['quantity']} × ${l['name']}   ' '${m(_int(l['lineTotal']))}'),
                           const Divider(),
-                          Text('Total TTC : ${m(total)}  (dont TVA ${m(_int(o['vatTotal']))})',
+                          Text(tr('Total TTC : {0}  (dont TVA {1})', [m(total), m(_int(o['vatTotal']))]),
                               style: Theme.of(context).textTheme.titleMedium),
-                          Text('Encaissé : ${m(paid)}'
-                              '${refunded > 0 ? ' · Remboursé : ${m(refunded)}' : ''}'),
-                          if (pendingSum > 0) Text('En attente mobile money : ${m(pendingSum)}'),
+                          Text(tr('Encaissé : {0}{1}', [m(paid), refunded > 0 ? tr(' · Remboursé : {0}', [m(refunded)]) : ''])),
+                          if (pendingSum > 0) Text(tr('En attente mobile money : {0}', [m(pendingSum)])),
                           Text(
                             cancelled
-                                ? 'Commande annulée : ${o['cancelReason'] ?? ''}'
-                                : 'Reste à payer : ${m(remaining < 0 ? 0 : remaining)}',
+                                ? tr('Commande annulée : {0}', [o['cancelReason'] ?? ''])
+                                : tr('Reste à payer : {0}', [m(remaining < 0 ? 0 : remaining)]),
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: cancelled ? Colors.red : null),
                           ),
-                          Text('Préparation : ${orderStatusLabels[o['status']] ?? o['status']}'
-                              ' · Paiement : ${paymentStatusLabels[o['paymentStatus']] ?? 'À payer'}'),
+                          Text(tr('Préparation : {0} · Paiement : {1}', [orderStatusLabels[o['status']] ?? o['status'], paymentStatusLabels[o['paymentStatus']] ?? tr('À payer')])),
                         ],
                       ),
                     ),
@@ -638,23 +632,23 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                     FilledButton.icon(
                       onPressed: canPay ? () => _cash(remaining, currency) : null,
                       icon: const Icon(Icons.payments),
-                      label: const Text('Espèces'),
+                      label: Text(tr('Espèces')),
                     ),
                     FilledButton.tonalIcon(
                       onPressed: canPay ? () => _mobile(remaining, currency) : null,
                       icon: const Icon(Icons.phone_android),
-                      label: const Text('Mobile money'),
+                      label: Text(tr('Mobile money')),
                     ),
                     if (!cancelled && paid - refunded == 0 && o['status'] != 'served')
                       OutlinedButton.icon(
                         onPressed: _cancel,
                         icon: const Icon(Icons.cancel_outlined),
-                        label: const Text('Annuler la commande'),
+                        label: Text(tr('Annuler la commande')),
                       ),
                   ]),
                   const SizedBox(height: 16),
-                  Text('Paiements', style: Theme.of(context).textTheme.titleMedium),
-                  if (payments.isEmpty) const ListTile(title: Text('Aucun paiement.')),
+                  Text(tr('Paiements'), style: Theme.of(context).textTheme.titleMedium),
+                  if (payments.isEmpty) ListTile(title: Text(tr('Aucun paiement.'))),
                   for (final p in payments) _paymentTile(p, currency),
                 ],
               );
@@ -672,9 +666,9 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     final refunded = _int(d['refundedAmount']);
     final label = paymentMethodLabels[d['method']] ?? '${d['method']}';
     final statusText = switch (status) {
-      'pending' => 'en attente du client',
-      'failed' => 'échoué',
-      'succeeded' => refunded > 0 ? 'remboursé ${formatMoney(refunded, currency)}' : 'encaissé',
+      'pending' => tr('en attente du client'),
+      'failed' => tr('échoué'),
+      'succeeded' => refunded > 0 ? tr('remboursé {0}', [formatMoney(refunded, currency)]) : tr('encaissé'),
       _ => '$status',
     };
     return ListTile(
@@ -684,7 +678,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
       title: Text('$label · ${formatMoney(amount, currency)}'),
       subtitle: Text([
         statusText,
-        if (_int(d['change']) > 0) 'monnaie rendue ${formatMoney(_int(d['change']), currency)}',
+        if (_int(d['change']) > 0) tr('monnaie rendue {0}', [formatMoney(_int(d['change']), currency)]),
         if (d['phoneMasked'] != null) '${d['phoneMasked']}',
       ].join(' · ')),
       trailing: Wrap(spacing: 4, children: [
@@ -694,24 +688,24 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
             onPressed: () => _run(
                 () => Api.instance.simulateMobilePayment(
                     {..._ids, 'paymentId': p.id, 'outcome': 'succeeded'}),
-                'Paiement confirmé par l\'opérateur (simulation).'),
-            child: const Text('Simuler : validé'),
+                tr('Paiement confirmé par l\'opérateur (simulation).')),
+            child: Text(tr('Simuler : validé')),
           ),
           TextButton(
             onPressed: () => _run(
                 () => Api.instance.simulateMobilePayment(
                     {..._ids, 'paymentId': p.id, 'outcome': 'failed'}),
-                'Paiement refusé (simulation).'),
-            child: const Text('Simuler : refusé'),
+                tr('Paiement refusé (simulation).')),
+            child: Text(tr('Simuler : refusé')),
           ),
         ],
         if (status == 'succeeded' && widget.session.canRefund && amount - refunded > 0)
           TextButton(
             onPressed: () => _refund(p.id, amount - refunded, currency),
-            child: const Text('Rembourser'),
+            child: Text(tr('Rembourser')),
           ),
         IconButton(
-          tooltip: 'Copier la référence',
+          tooltip: tr('Copier la référence'),
           icon: const Icon(Icons.copy, size: 18),
           onPressed: () => Clipboard.setData(ClipboardData(text: p.id)),
         ),

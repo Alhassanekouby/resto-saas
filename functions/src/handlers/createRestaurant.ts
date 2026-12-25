@@ -6,6 +6,7 @@ import { writeAudit } from '../lib/audit';
 import { createRestaurantSchema } from '../domain/schemas';
 import { canCreateRestaurant } from '../domain/permissions';
 import { getCountry } from '../domain/countries';
+import { localized } from '../i18n/translate';
 
 function isValidTimezone(tz: string): boolean {
   try {
@@ -20,7 +21,7 @@ function isValidTimezone(tz: string): boolean {
  * F2 — L'administrateur client crée un établissement.
  * Le code établissement est unique dans l'entreprise.
  */
-export const createRestaurant = onCall(async (request) => {
+export const createRestaurant = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(createRestaurantSchema, request.data);
   enforce(canCreateRestaurant(caller.claims, input.companyId));
@@ -89,4 +90,4 @@ export const createRestaurant = onCall(async (request) => {
   });
 
   return { restaurantId: restaurantRef.id };
-});
+}));

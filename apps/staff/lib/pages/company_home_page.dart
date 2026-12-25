@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 import 'package:web/web.dart' as web;
 
 import '../services/api.dart';
@@ -30,38 +31,38 @@ class CompanyHomePage extends StatelessWidget {
     final tabs = <(Tab, Widget)>[
       if (session.canManageCompany) ...[
         (
-          const Tab(icon: Icon(Icons.storefront), text: 'Établissements'),
+          Tab(icon: const Icon(Icons.storefront), text: tr('Établissements')),
           _RestaurantsTab(session: session, company: _company),
         ),
         (
-          const Tab(icon: Icon(Icons.groups), text: 'Employés'),
+          Tab(icon: const Icon(Icons.groups), text: tr('Employés')),
           _EmployeesTab(session: session, company: _company),
         ),
       ],
       (
-        const Tab(icon: Icon(Icons.restaurant_menu), text: 'Menu'),
+        Tab(icon: const Icon(Icons.restaurant_menu), text: tr('Menu')),
         MenuTab(session: session, company: _company),
       ),
       (
-        const Tab(icon: Icon(Icons.room_service), text: 'Prise de commande'),
+        Tab(icon: const Icon(Icons.room_service), text: tr('Prise de commande')),
         WaiterTab(session: session, company: _company),
       ),
       (
-        const Tab(icon: Icon(Icons.table_restaurant), text: 'Salle'),
+        Tab(icon: const Icon(Icons.table_restaurant), text: tr('Salle')),
         FloorTab(session: session, company: _company),
       ),
       (
-        const Tab(icon: Icon(Icons.soup_kitchen), text: 'Cuisine'),
+        Tab(icon: const Icon(Icons.soup_kitchen), text: tr('Cuisine')),
         KitchenTab(session: session, company: _company),
       ),
       if (session.canCash)
         (
-          const Tab(icon: Icon(Icons.point_of_sale), text: 'Caisse'),
+          Tab(icon: const Icon(Icons.point_of_sale), text: tr('Caisse')),
           CashierTab(session: session, company: _company),
         ),
       if (session.canEditCatalog)
         (
-          const Tab(icon: Icon(Icons.insights), text: 'Tableau de bord'),
+          Tab(icon: const Icon(Icons.insights), text: tr('Tableau de bord')),
           DashboardTab(session: session, company: _company),
         ),
     ];
@@ -73,14 +74,15 @@ class CompanyHomePage extends StatelessWidget {
           title: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: _company.snapshots(),
             builder: (context, s) =>
-                Text('${s.data?.data()?['commercialName'] ?? 'Mon entreprise'}'),
+                Text('${s.data?.data()?['commercialName'] ?? tr('Mon entreprise')}'),
           ),
           actions: [
+            const LanguageButton(),
             Center(
                 child: Text(
                     '${session.user.email} · ${roleLabels[session.role] ?? ''}')),
             IconButton(
-              tooltip: 'Se déconnecter',
+              tooltip: tr('Se déconnecter'),
               icon: const Icon(Icons.logout),
               onPressed: () => FirebaseAuth.instance.signOut(),
             ),
@@ -104,20 +106,20 @@ class _RestaurantsTab extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _create(context),
         icon: const Icon(Icons.add),
-        label: const Text('Nouvel établissement'),
+        label: Text(tr('Nouvel établissement')),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: company.collection('restaurants').orderBy('name').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(tr('Erreur : {0}', [snapshot.error])));
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
           final docs = snapshot.data!.docs;
           if (docs.isEmpty) {
-            return const Center(child: Text('Aucun établissement.'));
+            return Center(child: Text(tr('Aucun établissement.')));
           }
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -129,7 +131,7 @@ class _RestaurantsTab extends StatelessWidget {
                   subtitle: Text(
                       '${d.data()['code']} · ${d.data()['address']} · ${d.data()['timezone']} · ${d.data()['currency']}'),
                   trailing: IconButton(
-                    tooltip: 'Liens du menu client (QR code)',
+                    tooltip: tr('Liens du menu client (QR code)'),
                     icon: const Icon(Icons.qr_code_2),
                     onPressed: () => _showClientLinks(context, d.id),
                   ),
@@ -148,21 +150,21 @@ class _RestaurantsTab extends StatelessWidget {
         .replace(queryParameters: {'c': session.companyId!, 'r': restaurantId, ...extra})
         .toString();
     final links = <(String, String)>[
-      ('À emporter (menu client)', link({})),
-      ('Borne de commande', link({'mode': 'kiosk'})),
-      ('Écran public (télévision de la salle)', link({'mode': 'display'})),
+      (tr('À emporter (menu client)'), link({})),
+      (tr('Borne de commande'), link({'mode': 'kiosk'})),
+      (tr('Écran public (télévision de la salle)'), link({'mode': 'display'})),
     ];
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Liens de l\'établissement'),
+        title: Text(tr('Liens de l\'établissement')),
         content: SizedBox(
           width: 560,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Les QR codes de chaque table sont dans l\'onglet Salle.'),
+              Text(tr('Les QR codes de chaque table sont dans l\'onglet Salle.')),
               const SizedBox(height: 8),
               for (final (label, url) in links)
                 ListTile(
@@ -173,18 +175,18 @@ class _RestaurantsTab extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        tooltip: 'Copier le lien',
+                        tooltip: tr('Copier le lien'),
                         icon: const Icon(Icons.copy),
                         onPressed: () async {
                           await Clipboard.setData(ClipboardData(text: url));
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Lien copié.')));
+                                SnackBar(content: Text(tr('Lien copié.'))));
                           }
                         },
                       ),
                       IconButton(
-                        tooltip: 'Ouvrir dans un nouvel onglet',
+                        tooltip: tr('Ouvrir dans un nouvel onglet'),
                         icon: const Icon(Icons.open_in_new),
                         onPressed: () => web.window.open(url, '_blank'),
                       ),
@@ -197,7 +199,7 @@ class _RestaurantsTab extends StatelessWidget {
         actions: [
           FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Fermer')),
+              child: Text(tr('Fermer'))),
         ],
       ),
     );
@@ -215,26 +217,26 @@ class _RestaurantsTab extends StatelessWidget {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Nouvel établissement',
-        submitLabel: 'Créer',
+        title: tr('Nouvel établissement'),
+        submitLabel: tr('Créer'),
         fieldsBuilder: (_) => [
-          requiredField(name, 'Nom du restaurant'),
-          requiredField(code, 'Code établissement', hint: 'ex. DKR-01'),
-          requiredField(address, 'Adresse', minLength: 5),
-          requiredField(phone, 'Téléphone', minLength: 6,
+          requiredField(name, tr('Nom du restaurant')),
+          requiredField(code, tr('Code établissement'), hint: tr('ex. DKR-01')),
+          requiredField(address, tr('Adresse'), minLength: 5),
+          requiredField(phone, tr('Téléphone'), minLength: 6,
               keyboardType: TextInputType.phone),
-          requiredField(email, 'E-mail (facultatif)',
+          requiredField(email, tr('E-mail (facultatif)'),
               optional: true, keyboardType: TextInputType.emailAddress),
-          requiredField(cuisine, 'Type de restauration (facultatif)',
+          requiredField(cuisine, tr('Type de restauration (facultatif)'),
               optional: true),
           TextFormField(
             controller: capacity,
             decoration:
-                const InputDecoration(labelText: 'Capacité (places, facultatif)'),
+                InputDecoration(labelText: tr('Capacité (places, facultatif)')),
             keyboardType: TextInputType.number,
             validator: (v) => (v == null || v.isEmpty || int.tryParse(v) != null)
                 ? null
-                : 'Nombre entier attendu',
+                : tr('Nombre entier attendu'),
           ),
         ],
         onSubmit: () => Api.instance.createRestaurant({
@@ -253,7 +255,7 @@ class _RestaurantsTab extends StatelessWidget {
 
     if (result != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Établissement créé.')));
+          SnackBar(content: Text(tr('Établissement créé.'))));
     }
   }
 }
@@ -269,13 +271,13 @@ class _EmployeesTab extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _invite(context),
         icon: const Icon(Icons.person_add),
-        label: const Text('Inviter un employé'),
+        label: Text(tr('Inviter un employé')),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: company.collection('employees').orderBy('lastName').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Erreur : ${snapshot.error}'));
+            return Center(child: Text(tr('Erreur : {0}', [snapshot.error])));
           }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -314,7 +316,7 @@ class _EmployeesTab extends StatelessWidget {
 
     if (result != null && context.mounted) {
       await showInvitationLink(
-          context, 'Employé invité', result['invitationLink']);
+          context, tr('Employé invité'), result['invitationLink']);
     }
   }
 }
@@ -353,17 +355,17 @@ class _InviteDialogState extends State<_InviteDialog> {
   @override
   Widget build(BuildContext context) {
     return FormDialog(
-      title: 'Inviter un employé',
-      submitLabel: 'Inviter',
+      title: tr('Inviter un employé'),
+      submitLabel: tr('Inviter'),
       fieldsBuilder: (_) => [
-        requiredField(_first, 'Prénom', minLength: 1),
-        requiredField(_last, 'Nom', minLength: 1),
+        requiredField(_first, tr('Prénom'), minLength: 1),
+        requiredField(_last, tr('Nom'), minLength: 1),
         requiredField(_email, 'E-mail', keyboardType: TextInputType.emailAddress),
-        requiredField(_phone, 'Téléphone (facultatif)',
+        requiredField(_phone, tr('Téléphone (facultatif)'),
             optional: true, minLength: 6, keyboardType: TextInputType.phone),
         DropdownButtonFormField<String>(
           initialValue: _role,
-          decoration: const InputDecoration(labelText: 'Rôle'),
+          decoration: InputDecoration(labelText: tr('Rôle')),
           items: [
             for (final r in _roles)
               DropdownMenuItem(value: r, child: Text(roleLabels[r] ?? r)),
@@ -371,9 +373,9 @@ class _InviteDialogState extends State<_InviteDialog> {
           onChanged: (r) => setState(() => _role = r ?? _role),
         ),
         if (_needsRestaurants) ...[
-          const Text('Établissements autorisés'),
+          Text(tr('Établissements autorisés')),
           if (widget.restaurants.isEmpty)
-            const Text('Créez d\'abord un établissement.'),
+            Text(tr('Créez d\'abord un établissement.')),
           for (final r in widget.restaurants)
             CheckboxListTile(
               dense: true,
@@ -391,7 +393,7 @@ class _InviteDialogState extends State<_InviteDialog> {
       ],
       onSubmit: () {
         if (_needsRestaurants && _selected.isEmpty) {
-          throw ApiException('Choisissez au moins un établissement.');
+          throw ApiException(tr('Choisissez au moins un établissement.'));
         }
         return Api.instance.inviteEmployee({
           'companyId': widget.companyId,

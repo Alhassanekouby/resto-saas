@@ -53,7 +53,7 @@ class _WaiterTabState extends State<WaiterTab> {
       company: widget.company,
       builder: (context, restaurants) {
         if (restaurants.isEmpty) {
-          return const Center(child: Text('Aucun établissement accessible.'));
+          return Center(child: Text(tr('Aucun établissement accessible.')));
         }
         var restaurant = restaurants.first;
         for (final r in restaurants) {
@@ -77,7 +77,7 @@ class _WaiterTabState extends State<WaiterTab> {
                       width: 260,
                       child: DropdownButtonFormField<String>(
                         initialValue: restaurant.id,
-                        decoration: const InputDecoration(labelText: 'Établissement'),
+                        decoration: InputDecoration(labelText: tr('Établissement')),
                         items: [
                           for (final r in restaurants)
                             DropdownMenuItem(
@@ -87,9 +87,9 @@ class _WaiterTabState extends State<WaiterTab> {
                       ),
                     ),
                   SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'dine_in', label: Text('Sur place')),
-                      ButtonSegment(value: 'takeaway', label: Text('À emporter')),
+                    segments: [
+                      ButtonSegment(value: 'dine_in', label: Text(tr('Sur place'))),
+                      ButtonSegment(value: 'takeaway', label: Text(tr('À emporter'))),
                     ],
                     selected: {_orderType},
                     onSelectionChanged: (s) => setState(() {
@@ -102,7 +102,7 @@ class _WaiterTabState extends State<WaiterTab> {
                       width: 140,
                       child: TextField(
                         controller: _table,
-                        decoration: const InputDecoration(labelText: 'N° de table'),
+                        decoration: InputDecoration(labelText: tr('N° de table')),
                         onSubmitted: (_) => _confirmTable(),
                       ),
                     ),
@@ -110,8 +110,8 @@ class _WaiterTabState extends State<WaiterTab> {
                     FilledButton.tonal(
                       onPressed: _confirmTable,
                       child: Text(_confirmedTable == null
-                          ? 'Ouvrir la table'
-                          : 'Table $_confirmedTable ✓'),
+                          ? tr('Ouvrir la table')
+                          : tr('Table {0} ✓', [_confirmedTable])),
                     ),
                 ],
               ),
@@ -119,7 +119,7 @@ class _WaiterTabState extends State<WaiterTab> {
             const Divider(height: 1),
             Expanded(
               child: !ready
-                  ? const Center(child: Text('Saisissez le numéro de table.'))
+                  ? Center(child: Text(tr('Saisissez le numéro de table.')))
                   : OrderingView(
                       key: ValueKey('${restaurant.id}/$_orderType/$_confirmedTable'),
                       restaurantRef: restaurant.reference,
@@ -130,8 +130,7 @@ class _WaiterTabState extends State<WaiterTab> {
                       offlineQueue: LocalOrderQueue.instance,
                       onQueued: (order) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('Pas de connexion : commande gardée (${order.label}). '
-                              'Elle partira en cuisine dès le retour du réseau.'),
+                          content: Text(tr('Pas de connexion : commande gardée ({0}). Elle partira en cuisine dès le retour du réseau.', [order.label])),
                         ));
                         setState(() {
                           _confirmedTable = null;
@@ -140,7 +139,7 @@ class _WaiterTabState extends State<WaiterTab> {
                       },
                       onOrderPlaced: (result) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('Commande n° ${result.displayNumber} envoyée en cuisine.'),
+                          content: Text(tr('Commande n° {0} envoyée en cuisine.', [result.displayNumber])),
                         ));
                         setState(() {
                           _confirmedTable = null;
@@ -159,7 +158,7 @@ class _WaiterTabState extends State<WaiterTab> {
     final value = _table.text.trim();
     if (!RegExp(r'^[A-Za-z0-9 -]{1,12}$').hasMatch(value)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Numéro de table invalide (12 caractères maximum).')),
+        SnackBar(content: Text(tr('Numéro de table invalide (12 caractères maximum).'))),
       );
       return;
     }
@@ -178,11 +177,12 @@ class WaiterPage extends StatelessWidget {
         FirebaseFirestore.instance.collection('companies').doc(session.companyId);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Prise de commande'),
+        title: Text(tr('Prise de commande')),
         actions: [
+          const LanguageButton(),
           Center(child: Text('${session.user.email} · ${roleLabels[session.role] ?? ''}')),
           IconButton(
-            tooltip: 'Se déconnecter',
+            tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),
             onPressed: () => FirebaseAuth.instance.signOut(),
           ),
@@ -193,11 +193,11 @@ class WaiterPage extends StatelessWidget {
         child: Column(
           children: [
             TabBar(tabs: [
-              const Tab(icon: Icon(Icons.room_service), text: 'Prise de commande'),
-              const Tab(icon: Icon(Icons.table_restaurant), text: 'Salle'),
-              const Tab(icon: Icon(Icons.receipt_long), text: 'Commandes'),
+              Tab(icon: const Icon(Icons.room_service), text: tr('Prise de commande')),
+              Tab(icon: const Icon(Icons.table_restaurant), text: tr('Salle')),
+              Tab(icon: const Icon(Icons.receipt_long), text: tr('Commandes')),
               if (session.canCash)
-                const Tab(icon: Icon(Icons.point_of_sale), text: 'Caisse'),
+                Tab(icon: const Icon(Icons.point_of_sale), text: tr('Caisse')),
             ]),
             Expanded(
               child: TabBarView(children: [

@@ -84,13 +84,13 @@ class LocalOrderQueue extends ChangeNotifier implements OrderQueue {
         try {
           final result = await sendOrderPayload(order.payload);
           _orders.removeWhere((o) => o.id == order.id);
-          _messages.add('Commande hors ligne envoyée : n° ${result.displayNumber} (${order.label}).');
+          _messages.add(tr('Commande hors ligne envoyée : n° {0} ({1}).', [result.displayNumber, order.label]));
         } on OrderException catch (e) {
           if (e.isNetworkError) break;
           // Refus définitif (prix modifiés, produit retiré…) : on la garde
           // visible pour que le serveur la reprenne avec le client.
           order.error = e.message;
-          _messages.add('Commande refusée : ${order.label}. ${e.message}');
+          _messages.add(tr('Commande refusée : {0}. {1}', [order.label, e.message]));
         }
         _save();
         notifyListeners();

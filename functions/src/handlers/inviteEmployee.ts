@@ -6,12 +6,13 @@ import { writeAudit } from '../lib/audit';
 import { getOrCreateUser, assertFreeOrSameCompany, invitationLinkForDev } from '../lib/users';
 import { inviteEmployeeSchema } from '../domain/schemas';
 import { canInviteEmployee, claimsForEmployee } from '../domain/permissions';
+import { localized } from '../i18n/translate';
 
 /**
  * F3 — Un responsable invite un employé et lui attribue un rôle
  * et des établissements.
  */
-export const inviteEmployee = onCall(async (request) => {
+export const inviteEmployee = onCall(localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(inviteEmployeeSchema, request.data);
   enforce(canInviteEmployee(caller.claims, input.companyId, input.role, input.restaurantIds));
@@ -83,4 +84,4 @@ export const inviteEmployee = onCall(async (request) => {
     uid: user.uid,
     invitationLink: await invitationLinkForDev(input.email),
   };
-});
+}));

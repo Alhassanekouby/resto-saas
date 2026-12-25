@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import 'pages/auth_gate.dart';
 
@@ -8,8 +9,9 @@ class StaffApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF0B6E4F); // vert, modifiable par le designer
-    return MaterialApp(
-      title: 'Resto SaaS — Back-office',
+    return LanguageScope(
+      child: MaterialApp(
+      title: tr('Resto SaaS — Back-office'),
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: seed),
@@ -19,6 +21,7 @@ class StaffApp extends StatelessWidget {
         ),
       ),
       home: const AuthGate(),
+      ),
     );
   }
 }

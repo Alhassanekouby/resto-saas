@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resto_core/resto_core.dart';
 
 import '../services/catalog.dart';
 import '../services/money.dart';
@@ -7,6 +8,7 @@ import '../services/session.dart';
 import '../widgets/accessible_restaurants.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/product_dialog.dart';
+import '../widgets/translation_fields.dart';
 
 typedef Doc = DocumentSnapshot<Map<String, dynamic>>;
 
@@ -51,7 +53,7 @@ class _MenuEditorState extends State<_MenuEditor> {
   Widget build(BuildContext context) {
     final restaurant = _restaurant;
     if (restaurant == null) {
-      return const Center(child: Text('Aucun établissement accessible.'));
+      return Center(child: Text(tr('Aucun établissement accessible.')));
     }
     final ref = restaurant.reference;
 
@@ -62,7 +64,7 @@ class _MenuEditorState extends State<_MenuEditor> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: DropdownButtonFormField<String>(
             initialValue: restaurant.id,
-            decoration: const InputDecoration(labelText: 'Établissement'),
+            decoration: InputDecoration(labelText: tr('Établissement')),
             items: [
               for (final r in widget.restaurants)
                 DropdownMenuItem(
@@ -91,8 +93,8 @@ class _MenuEditorState extends State<_MenuEditor> {
               const VerticalDivider(width: 1),
               Expanded(
                 child: _categoryId == null
-                    ? const Center(
-                        child: Text('Choisissez ou créez une catégorie.'))
+                    ? Center(
+                        child: Text(tr('Choisissez ou créez une catégorie.')))
                     : _ProductsPanel(
                         key: ValueKey('${ref.id}/$_categoryId'),
                         restaurant: restaurant,
@@ -129,7 +131,7 @@ class _CategoriesPanel extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _categories.orderBy('position').snapshots(),
       builder: (context, s) {
-        if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+        if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
         final docs = s.data!.docs;
         return Column(
@@ -140,7 +142,7 @@ class _CategoriesPanel extends StatelessWidget {
               child: FilledButton.tonalIcon(
                 onPressed: () => _create(context, docs.length + 1),
                 icon: const Icon(Icons.add),
-                label: const Text('Catégorie'),
+                label: Text(tr('Catégorie')),
               ),
             ),
             Expanded(
@@ -150,8 +152,13 @@ class _CategoriesPanel extends StatelessWidget {
                     ListTile(
                       selected: c.id == selectedId,
                       title: Text('${c.data()['name']}'),
-                      trailing: c.data()['active'] == false
-                          ? const Text('masquée')
+                      subtitle: c.data()['active'] == false ? Text(tr('masquée')) : null,
+                      trailing: session.canEditCatalog
+                          ? IconButton(
+                              tooltip: tr('Renommer / traduire'),
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _edit(context, c),
+                            )
                           : null,
                       onTap: () => onSelect(c.id),
                     ),
@@ -164,22 +171,52 @@ class _CategoriesPanel extends StatelessWidget {
     );
   }
 
+  /// Nom de la catégorie et ses traductions (menu multilingue).
+  Future<void> _edit(BuildContext context, QueryDocumentSnapshot<Map<String, dynamic>> c) async {
+    final name = TextEditingController(text: '${c.data()['name'] ?? ''}');
+    final translations = TranslationControllers(c.data()['translations'], const ['name']);
+    await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => FormDialog(
+        title: tr('Modifier la catégorie'),
+        submitLabel: tr('Enregistrer'),
+        fieldsBuilder: (_) => [
+          requiredField(name, tr('Nom'), minLength: 1),
+          translations.build(),
+        ],
+        onSubmit: () async {
+          await c.reference.update({
+            'name': name.text.trim(),
+            'translations': translations.toMap(),
+            'updatedAt': FieldValue.serverTimestamp(),
+            'updatedBy': session.user.uid,
+          });
+          return {'id': c.id};
+        },
+      ),
+    );
+    translations.dispose();
+  }
+
   Future<void> _create(BuildContext context, int position) async {
     final name = TextEditingController();
+    final translations = TranslationControllers(null, const ['name']);
     final uid = session.user.uid;
     final created = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: 'Nouvelle catégorie',
-        submitLabel: 'Créer',
+        title: tr('Nouvelle catégorie'),
+        submitLabel: tr('Créer'),
         fieldsBuilder: (_) => [
-          requiredField(name, 'Nom (ex. Plats, Boissons, Desserts)', minLength: 1),
+          requiredField(name, tr('Nom (ex. Plats, Boissons, Desserts)'), minLength: 1),
+          translations.build(),
         ],
         onSubmit: () async {
           final ref = _categories.doc();
           await ref.set({
             'id': ref.id,
             'name': name.text.trim(),
+            'translations': translations.toMap(),
             'position': position,
             'active': true,
             'companyId': session.companyId,
@@ -228,17 +265,17 @@ class _ProductsPanel extends StatelessWidget {
           session: session,
         ),
         icon: const Icon(Icons.add),
-        label: const Text('Nouveau produit'),
+        label: Text(tr('Nouveau produit')),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: products,
         builder: (context, s) {
-          if (s.hasError) return Center(child: Text('Erreur : ${s.error}'));
+          if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
           if (!s.hasData) return const Center(child: CircularProgressIndicator());
           final docs = [...s.data!.docs]..sort((a, b) =>
               '${a.data()['name']}'.compareTo('${b.data()['name']}'));
           if (docs.isEmpty) {
-            return const Center(child: Text('Aucun produit dans cette catégorie.'));
+            return Center(child: Text(tr('Aucun produit dans cette catégorie.')));
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -264,20 +301,20 @@ class _ProductsPanel extends StatelessWidget {
       opacity: inactive ? 0.5 : 1,
       child: Card(
         child: ListTile(
-          title: Text('${d['name']}${inactive ? ' (inactif)' : ''}'),
+          title: Text('${d['name']}${inactive ? tr(' (inactif)') : ''}'),
           subtitle: Text([
             promo != null
-                ? '${formatMoney(promo, currency)} au lieu de ${formatMoney(price, currency)}'
+                ? tr('{0} au lieu de {1}', [formatMoney(promo, currency), formatMoney(price, currency)])
                 : formatMoney(price, currency),
             if (d['station'] != null) stationLabels[d['station']] ?? '${d['station']}',
-            if (groups > 0) '$groups groupe(s) d\'options',
-            if (allergens.isNotEmpty) 'Allergènes : $allergens',
+            if (groups > 0) tr('{0} groupe(s) d\'options', [groups]),
+            if (allergens.isNotEmpty) tr('Allergènes : {0}', [allergens]),
           ].join(' · ')),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Tooltip(
-                message: d['available'] == true ? 'Disponible' : 'Suspendu',
+                message: d['available'] == true ? tr('Disponible') : tr('Suspendu'),
                 child: Switch(
                   value: d['available'] == true,
                   onChanged: inactive
@@ -290,7 +327,7 @@ class _ProductsPanel extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Modifier',
+                tooltip: tr('Modifier'),
                 icon: const Icon(Icons.edit),
                 onPressed: () => showProductDialog(
                   context,
