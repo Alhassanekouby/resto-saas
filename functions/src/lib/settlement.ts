@@ -113,6 +113,7 @@ export function applyPaymentToOrder(
         taxIdLabel: String(c.get('taxIdLabel') ?? ''),
         taxId: String(c.get('taxId') ?? ''),
         rccm: String(c.get('rccm') ?? ''),
+        registryLabel: c.get('registryLabel') ?? 'RCCM',
         headOfficeAddress: c.get('headOfficeAddress'),
       },
       { name: String(r.get('name') ?? ''), address: r.get('address'), phone: r.get('phone') },

@@ -51,6 +51,8 @@ export const createCompany = onCall(localized(async (request) => {
     taxId,
     taxIdLabel: country.taxIdLabel,
     rccm: input.rccm,
+    registryLabel: country.registryLabel,
+    officialLanguage: country.officialLanguage,
     headOfficeAddress: input.headOfficeAddress,
     phone: input.phone,
     email: input.email,

@@ -32,13 +32,14 @@ Future<void> main() async {
         .useFunctionsEmulator('127.0.0.1', 5001);
   }
 
-  // Langue : celle choisie la dernière fois, sinon celle du navigateur.
+  // Langue : celle choisie sur cet appareil ; sinon la langue officielle du
+  // pays (navigateur, puis pays de l'entreprise après connexion).
+  LanguagePrefs.read = (key) => web.window.localStorage.getItem(key);
+  LanguagePrefs.write = (key, value) => web.window.localStorage.setItem(key, value);
   appLanguage.value = pickLanguage(
-    saved: web.window.localStorage.getItem('resto.lang'),
+    saved: LanguagePrefs.savedChoice,
     browser: web.window.navigator.language,
   );
-  appLanguage.addListener(
-      () => web.window.localStorage.setItem('resto.lang', appLanguage.value));
 
   LocalOrderQueue.instance.start();
   runApp(const StaffApp());

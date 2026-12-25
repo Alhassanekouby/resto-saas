@@ -12,6 +12,30 @@ void main() {
     expect(pickLanguage(saved: 'xx'), 'fr');
   });
 
+  test('sans choix : langue officielle du pays', () {
+    expect(pickLanguage(country: 'GH'), 'en');
+    expect(pickLanguage(country: 'CV', browser: 'fr-FR'), 'pt');
+    expect(pickLanguage(country: 'SN', browser: 'en-US'), 'fr');
+    expect(pickLanguage(browser: 'fr-NG'), 'en'); // navigateur réglé sur le Nigeria
+    expect(pickLanguage(saved: 'es', country: 'GH'), 'es'); // le choix de l'utilisateur prime
+  });
+
+  test('16 pays d\'Afrique de l\'Ouest, chacun avec drapeau et langue', () {
+    expect(westAfricanCountries.length, 16);
+    for (final c in westAfricanCountries) {
+      expect(supportedLanguages, contains(c.language));
+      expect(c.flag.runes.length, 2);
+      expect(c.names.keys.toSet(), supportedLanguages.toSet());
+    }
+    expect(countryOfRestaurant({'timezone': 'Africa/Accra'})!.code, 'GH');
+    expect(businessDayKey(DateTime.utc(2026, 12, 31, 23, 30), countryByCode('NG')), '2027-01-01');
+    expect(businessDayKey(DateTime.utc(2026, 12, 31, 23, 30), countryByCode('SN')), '2026-12-31');
+  });
+
+  test('chaque langue a son drapeau', () {
+    expect(languageFlags.keys.toSet(), supportedLanguages.toSet());
+  });
+
   test('traduit et remplace les valeurs variables', () {
     appLanguage.value = 'en';
     expect(tr('Commande n° {0}', ['027']), 'Order no. 027');

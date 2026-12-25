@@ -11,8 +11,11 @@ import 'kiosk_page.dart';
 /// Avec `mode=kiosk`, l'application devient une borne de commande ;
 /// avec `mode=display`, l'écran public des numéros.
 class ClientApp extends StatelessWidget {
-  const ClientApp({super.key, required this.params});
+  const ClientApp({super.key, required this.params, this.askLanguage = true});
   final Map<String, String> params;
+
+  /// Faux quand le lien impose la langue (?lang=…) : pas d'écran de choix.
+  final bool askLanguage;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +61,9 @@ class ClientApp extends StatelessWidget {
     if (params['mode'] == 'kiosk') {
       return KioskPage(restaurantRef: restaurantRef);
     }
-    return ClientOrderingPage(restaurantRef: restaurantRef, tableLabel: params['t']);
+    final page = ClientOrderingPage(restaurantRef: restaurantRef, tableLabel: params['t']);
+    // Premier passage : le client choisit sa langue (sinon celle du pays).
+    return askLanguage ? LanguageGate(child: page) : page;
   }
 }
 

@@ -20,7 +20,7 @@ class StaffApp extends StatelessWidget {
           border: OutlineInputBorder(),
         ),
       ),
-      home: const AuthGate(),
+      home: const LanguageGate(child: AuthGate()),
       ),
     );
   }

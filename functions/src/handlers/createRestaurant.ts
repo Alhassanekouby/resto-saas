@@ -64,6 +64,9 @@ export const createRestaurant = onCall(localized(async (request) => {
       email: input.email ?? null,
       cuisineType: input.cuisineType ?? null,
       timezone,
+      // Pays : langue par défaut des écrans client (menu, borne, écran public).
+      country: country.code,
+      officialLanguage: country.officialLanguage,
       currency: country.currency,
       currencyDecimals: country.currencyDecimals,
       // Copie des taux au moment de la création : un changement de loi

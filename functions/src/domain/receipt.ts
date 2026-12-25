@@ -12,6 +12,8 @@ export interface ReceiptCompany {
   taxIdLabel: string;
   taxId: string;
   rccm: string;
+  /** « RCCM » dans l'espace OHADA, autre registre ailleurs. */
+  registryLabel?: string;
   headOfficeAddress?: string;
 }
 
@@ -66,6 +68,7 @@ export function buildReceipt(
       taxIdLabel: company.taxIdLabel,
       taxId: company.taxId,
       rccm: company.rccm,
+      registryLabel: company.registryLabel ?? 'RCCM',
       address: restaurant.address ?? company.headOfficeAddress ?? null,
       establishment: restaurant.name,
       phone: restaurant.phone ?? null,

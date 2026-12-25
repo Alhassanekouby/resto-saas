@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:resto_core/resto_core.dart';
 
@@ -32,6 +33,18 @@ class Session {
     final token = await user.getIdTokenResult(true);
     final claims = token.claims ?? const <String, dynamic>{};
     final ids = claims['restaurantIds'];
+    final companyId = claims['companyId'] as String?;
+    if (companyId != null) {
+      // Sans choix de l'utilisateur, les écrans prennent la langue officielle
+      // du pays de l'entreprise (anglais au Ghana, portugais au Cap-Vert…).
+      try {
+        final company =
+            await FirebaseFirestore.instance.collection('companies').doc(companyId).get();
+        applyCountryLanguage(company.data()?['country'] as String?);
+      } catch (_) {
+        // Pas bloquant : on garde la langue actuelle.
+      }
+    }
     return Session(
       user: user,
       role: claims['role'] as String?,

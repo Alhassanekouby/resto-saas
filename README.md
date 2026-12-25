@@ -120,14 +120,21 @@ Pour brancher un vrai opérateur : implémenter `MobileMoneyProvider` dans
 `functions/src/payments/provider.ts` et stocker `PAYMENT_WEBHOOK_SECRET` dans Secret Manager.
 Aucune donnée de carte n'est stockée ; seuls les 4 derniers chiffres du téléphone sont conservés.
 
-## Langues (français, anglais, espagnol, portugais)
+## Langues et pays
 
-- Au premier lancement, l'application prend la langue du navigateur (français sinon).
-  Le bouton 🌐 permet de changer ; le choix est mémorisé sur l'appareil.
-- Un lien client peut imposer la langue : `?c=…&r=…&t=5&lang=en` (utile pour l'écran public).
-- Le code est écrit en français : chaque texte affiché passe par `tr('texte français')`.
-  Pour ajouter un texte, ajoutez sa traduction dans `packages/core/lib/src/translations.dart`
-  (sinon il s'affiche en français).
-- Les messages du serveur sont traduits dans `functions/src/i18n/messages.ts`.
-- Le menu : nom et description de chaque plat, nom des catégories, saisis dans les 4 langues
-  depuis le back-office (bloc « Traductions »). Les options des plats restent dans la langue principale.
+- **Au premier lancement**, un écran demande la langue (🇫🇷 Français, 🇬🇧 English,
+  🇪🇸 Español, 🇵🇹 Português). « Passer » garde la **langue officielle du pays** :
+  pays de l'entreprise (back-office, après connexion), pays de l'établissement
+  (menu client, borne, écran public), ou à défaut pays réglé dans le navigateur.
+- Le bouton à drapeau dans la barre du haut permet de changer ; le choix est mémorisé.
+  Sur la borne, le choix d'un client n'est pas gardé pour le suivant.
+- Un lien client peut imposer la langue : `?c=…&r=…&lang=en` (écran public).
+- **16 pays d'Afrique de l'Ouest** : Bénin, Burkina Faso, Cap-Vert, Côte d'Ivoire, Gambie,
+  Ghana, Guinée, Guinée-Bissau, Libéria, Mali, Mauritanie, Niger, Nigeria, Sénégal,
+  Sierra Leone, Togo — devise, fuseau, TVA, identifiant fiscal, registre et langue officielle
+  dans `functions/src/domain/countries.ts` (serveur) et `packages/core/lib/src/countries.dart` (écrans).
+  Mauritanie : langue officielle arabe, non proposée ; le français est utilisé.
+  Montants en unités entières de la devise (pas de centimes, y compris GHS, NGN, CVE…).
+- Le code est écrit en français : chaque texte affiché passe par `tr('texte français')`,
+  traduit dans `packages/core/lib/src/translations.dart`. Messages du serveur :
+  `functions/src/i18n/messages.ts`. Menu : traductions saisies dans le back-office.

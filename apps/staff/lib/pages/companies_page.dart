@@ -61,7 +61,7 @@ class CompaniesPage extends StatelessWidget {
                 leading: const Icon(Icons.business),
                 title: Text('${c['commercialName'] ?? ''}'),
                 subtitle: Text(
-                    '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? tr('ID fiscal')} ${c['taxId'] ?? ''} · ${c['country'] ?? ''} · ${c['currency'] ?? ''}'),
+                    '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? tr('ID fiscal')} ${c['taxId'] ?? ''} · ${countryByCode(c['country'] as String?)?.flag ?? ''} ${countryByCode(c['country'] as String?)?.name ?? c['country'] ?? ''} · ${c['currency'] ?? ''}'),
                 trailing: Chip(
                     label: Text(subscriptionLabels[c['subscriptionStatus']] ??
                         '${c['subscriptionStatus'] ?? ''}')),
@@ -96,13 +96,6 @@ Map<String, String> get subscriptionLabels => {
   'expired': tr('Expiré'),
 };
 
-/// Pays pris en charge (doit correspondre à functions/src/domain/countries.ts).
-Map<String, ({String name, String taxIdLabel, String phoneHint})>
-    get supportedCountries => {
-  'GN': (name: tr('Guinée'), taxIdLabel: 'NIF', phoneHint: '+224 …'),
-  'SN': (name: tr('Sénégal'), taxIdLabel: 'NINEA', phoneHint: '+221 …'),
-};
-
 class _CreateCompanyDialog extends StatefulWidget {
   const _CreateCompanyDialog();
 
@@ -126,7 +119,7 @@ class _CreateCompanyDialogState extends State<_CreateCompanyDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final country = supportedCountries[_country]!;
+    final country = countryByCode(_country)!;
     return FormDialog(
       title: tr('Nouvelle entreprise'),
       submitLabel: tr('Créer'),
@@ -135,20 +128,21 @@ class _CreateCompanyDialogState extends State<_CreateCompanyDialog> {
           initialValue: _country,
           decoration: InputDecoration(labelText: tr('Pays')),
           items: [
-            for (final e in supportedCountries.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value.name)),
+            // Les 16 pays d'Afrique de l'Ouest, triés par nom dans la langue active.
+            for (final c in [...westAfricanCountries]..sort((a, b) => a.name.compareTo(b.name)))
+              DropdownMenuItem(value: c.code, child: Text('${c.flag}  ${c.name}  ·  ${c.currency}')),
           ],
           onChanged: (c) => setState(() => _country = c ?? _country),
         ),
         requiredField(_legalName, tr('Raison sociale')),
         requiredField(_commercialName, tr('Nom commercial')),
         requiredField(_taxId, country.taxIdLabel, minLength: 5),
-        requiredField(_rccm, 'RCCM', minLength: 5),
+        requiredField(_rccm, country.registryLabel, minLength: 5),
         requiredField(_address, tr('Adresse du siège'), minLength: 5),
         requiredField(_phone, tr('Téléphone'),
             minLength: 6,
             keyboardType: TextInputType.phone,
-            hint: country.phoneHint),
+            hint: '${country.phonePrefix} …'),
         requiredField(_email, tr('E-mail de l\'entreprise'),
             keyboardType: TextInputType.emailAddress),
         requiredField(_representative, tr('Responsable légal')),

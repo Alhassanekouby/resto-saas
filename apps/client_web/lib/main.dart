@@ -26,15 +26,33 @@ Future<void> main() async {
     await FirebaseAuth.instance.signInAnonymously();
   }
 
-  // Langue : ?lang=en dans le lien (QR code, écran public), sinon le dernier
-  // choix sur cet appareil, sinon la langue du navigateur.
+  // Langue : ?lang=en dans le lien (écran public…), sinon le choix fait sur
+  // cet appareil, sinon la langue officielle du pays de l'établissement.
   final params = Uri.base.queryParameters;
+  LanguagePrefs.read = (key) => web.window.localStorage.getItem(key);
+  LanguagePrefs.write = (key, value) => web.window.localStorage.setItem(key, value);
+  String? country;
+  final companyId = params['c'];
+  final restaurantId = params['r'];
+  if (companyId != null && restaurantId != null) {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('companies')
+          .doc(companyId)
+          .collection('restaurants')
+          .doc(restaurantId)
+          .get();
+      country = countryOfRestaurant(snap.data())?.code;
+    } catch (_) {
+      // Établissement introuvable : l'écran l'indiquera ; langue par défaut.
+    }
+  }
+  final forced = params['lang'];
   appLanguage.value = pickLanguage(
-    saved: params['lang'] ?? web.window.localStorage.getItem('resto.lang'),
+    saved: forced ?? LanguagePrefs.savedChoice,
+    country: country,
     browser: web.window.navigator.language,
   );
-  appLanguage.addListener(
-      () => web.window.localStorage.setItem('resto.lang', appLanguage.value));
 
-  runApp(ClientApp(params: params));
+  runApp(ClientApp(params: params, askLanguage: forced == null));
 }

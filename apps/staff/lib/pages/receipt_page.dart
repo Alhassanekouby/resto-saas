@@ -76,7 +76,7 @@ class ReceiptPage extends StatelessWidget {
                         Text(tr('Tél. {0}', [seller['phone']]), textAlign: TextAlign.center, style: mono),
                       Text('${seller['taxIdLabel']} : ${seller['taxId']}',
                           textAlign: TextAlign.center, style: mono),
-                      Text('RCCM : ${seller['rccm']}', textAlign: TextAlign.center, style: mono),
+                      Text('${seller['registryLabel'] ?? 'RCCM'} : ${seller['rccm']}', textAlign: TextAlign.center, style: mono),
                       const Divider(color: Colors.black54),
                       row(tr('Ticket n°'), '${r['number']}', bold: true),
                       row(tr('Date'), _date('${r['issuedAt']}')),

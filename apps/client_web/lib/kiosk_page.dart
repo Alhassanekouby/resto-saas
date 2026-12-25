@@ -78,7 +78,7 @@ class _KioskPageState extends State<KioskPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const LanguageButton(),
+                    const LanguageButton(remember: false),
                     const SizedBox(height: 16),
                     Text(tr('Bienvenue'), style: theme.textTheme.displayMedium),
                     const SizedBox(height: 8),

@@ -8,11 +8,6 @@ import 'cashier_page.dart' show paymentMethodLabels;
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
-/// Jour au format AAAA-MM-JJ. La Guinée et le Sénégal sont à UTC+0 toute
-/// l'année : le jour UTC est donc le jour d'activité du restaurant.
-String _dayKey(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
 /// Totaux d'une période, additionnés à partir des documents du jour.
 class PeriodStats {
   int revenue = 0;
@@ -107,9 +102,12 @@ class _DashboardState extends State<_Dashboard> {
   }
 
   List<String> get _dayKeys {
-    final today = DateTime.now().toUtc();
+    // Jours à l'heure locale du pays (UTC+1 au Nigeria, UTC-1 au Cap-Vert…).
+    final country = countryOfRestaurant(_restaurant.data());
+    final now = DateTime.now().toUtc();
     return [
-      for (var i = _days - 1; i >= 0; i--) _dayKey(today.subtract(Duration(days: i))),
+      for (var i = _days - 1; i >= 0; i--)
+        businessDayKey(now.subtract(Duration(days: i)), country),
     ];
   }
 

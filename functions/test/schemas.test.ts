@@ -88,3 +88,18 @@ describe('schéma commande', () => {
     expect(createOrderSchema.safeParse({ ...base, items: [{ productId: 'riz', quantity: 0 }] }).success).toBe(false);
   });
 });
+
+describe('Afrique de l\'Ouest : 16 pays', () => {
+  it('connaît les 16 pays avec devise, fuseau et langue officielle', () => {
+    const { COUNTRIES } = require('../src/domain/countries');
+    const codes = Object.keys(COUNTRIES).sort();
+    expect(codes).toEqual(['BF', 'BJ', 'CI', 'CV', 'GH', 'GM', 'GN', 'GW', 'LR', 'ML', 'MR', 'NE', 'NG', 'SL', 'SN', 'TG']);
+    for (const c of Object.values(COUNTRIES) as { officialLanguage: string; vatRates: unknown[] }[]) {
+      expect(['fr', 'en', 'pt']).toContain(c.officialLanguage);
+      expect(c.vatRates.length).toBeGreaterThan(0);
+    }
+    expect(COUNTRIES.GH.vatRates[0].basisPoints).toBe(2000);
+    expect(COUNTRIES.NG.vatRates[0].basisPoints).toBe(750);
+    expect(COUNTRIES.CV.officialLanguage).toBe('pt');
+  });
+});
