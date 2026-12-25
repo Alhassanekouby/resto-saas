@@ -97,8 +97,8 @@ Map<String, String> get subscriptionLabels => {
 };
 
 /// Pays pris en charge (doit correspondre à functions/src/domain/countries.ts).
-const Map<String, ({String name, String taxIdLabel, String phoneHint})>
-    supportedCountries = {
+Map<String, ({String name, String taxIdLabel, String phoneHint})>
+    get supportedCountries => {
   'GN': (name: tr('Guinée'), taxIdLabel: 'NIF', phoneHint: '+224 …'),
   'SN': (name: tr('Sénégal'), taxIdLabel: 'NINEA', phoneHint: '+221 …'),
 };

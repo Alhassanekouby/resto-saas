@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resto_core/resto_core.dart';
+import 'package:resto_core/src/translations.dart';
 
 void main() {
   tearDown(() => appLanguage.value = 'fr');

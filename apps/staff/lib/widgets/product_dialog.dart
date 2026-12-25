@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
 import '../services/api.dart';
-import '../services/catalog.dart';
-import '../services/money.dart';
 import '../services/session.dart';
 import 'form_dialog.dart';
 import 'translation_fields.dart';
