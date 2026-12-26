@@ -13,6 +13,16 @@
           "saas-resto-dev-menu"
         ]
       }
+    },
+    "saas-resto-prod": {
+      "hosting": {
+        "staff": [
+          "saas-resto-prod-admin"
+        ],
+        "client": [
+          "saas-resto-prod-menu"
+        ]
+      }
     }
   },
   "etags": {}

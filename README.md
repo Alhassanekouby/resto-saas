@@ -160,7 +160,17 @@ une imprimante de tickets Bluetooth est prévue ensuite.
 - Production : `flutter build web` utilise votre projet, configuré par `flutterfire configure`
   (fichiers `lib/firebase_options.dart`, à ne pas modifier à la main).
 - Deux sites d'hébergement : back-office (cible `staff`) et menu client (cible `client`).
-- Les Cloud Functions demandent le forfait Blaze. Créer une alerte de budget dans Google Cloud.
+- Les Cloud Functions demandent le forfait Blaze. Compiler les fonctions (`npm --prefix functions run build`) avant chaque `firebase deploy` : la compilation automatique (predeploy) ne fonctionne pas avec le Firebase CLI autonome. Créer une alerte de budget dans Google Cloud.
 - Le paiement mobile money reste désactivé en production tant qu'aucun opérateur n'est branché.
 - Super administrateur en production : `set-super-admin:prod` avec une clé de compte de service
   rangée HORS du dépôt (jamais commitée), puis « Mot de passe oublié ? » pour choisir le mot de passe.
+
+## Deux environnements en ligne
+
+| | Projet Firebase | Back-office | Menu client | Construction |
+|---|---|---|---|---|
+| Tests | `saas-resto-dev` | saas-resto-dev-admin.web.app | saas-resto-dev-menu.web.app | `flutter build web` (ENV=dev par défaut) |
+| Restaurants réels | `saas-resto-prod` | saas-resto-prod-admin.web.app | saas-resto-prod-menu.web.app | `flutter build web --dart-define=ENV=prod` |
+
+Configurations : `lib/firebase_options_dev.dart` et `lib/firebase_options_prod.dart` (générées par
+`flutterfire configure --out=…`). Toujours construire puis déployer vers le MÊME projet.

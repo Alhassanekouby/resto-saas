@@ -1,1 +1,1 @@
-{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"saas-resto-dev","configurations":{"web":"1:957498806417:web:dcd4f0e25fa73a4f766f30"}}}}}}
+{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"saas-resto-dev","configurations":{"web":"1:957498806417:web:dcd4f0e25fa73a4f766f30"}},"lib/firebase_options_prod.dart":{"projectId":"saas-resto-prod","configurations":{"web":"1:507318858464:web:0f12e2fd2f9e9326b49685"}}}}}}

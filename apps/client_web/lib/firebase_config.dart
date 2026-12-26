@@ -1,7 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-import 'firebase_options.dart';
+import 'firebase_options_dev.dart' as dev;
+import 'firebase_options_prod.dart' as prod;
 
 /// Configuration Firebase.
 ///
@@ -10,11 +11,19 @@ import 'firebase_options.dart';
 /// - `flutter build` (production) : votre projet Firebase, avec les
 ///   identifiants écrits par `flutterfire configure` dans firebase_options.dart.
 /// On peut forcer l'un ou l'autre avec --dart-define=USE_EMULATORS=true|false.
+///
+/// Deux projets Firebase : `saas-resto-dev` (tests) et `saas-resto-prod`
+/// (restaurants réels). Choix à la construction : --dart-define=ENV=prod
+/// (par défaut : dev).
 class FirebaseConfig {
   static const bool useEmulators =
       bool.fromEnvironment('USE_EMULATORS', defaultValue: !kReleaseMode);
 
   static const String functionsRegion = 'europe-west1';
+
+  /// Environnement en ligne : 'dev' ou 'prod'.
+  static const String environment = String.fromEnvironment('ENV', defaultValue: 'dev');
+  static bool get isProd => environment == 'prod';
 
   static const FirebaseOptions _demoOptions = FirebaseOptions(
     apiKey: 'demo-api-key',
@@ -27,5 +36,9 @@ class FirebaseConfig {
 
   /// Options utilisées au démarrage.
   static FirebaseOptions get options =>
-      useEmulators ? _demoOptions : DefaultFirebaseOptions.currentPlatform;
+      useEmulators
+          ? _demoOptions
+          : (isProd
+              ? prod.DefaultFirebaseOptions.currentPlatform
+              : dev.DefaultFirebaseOptions.currentPlatform);
 }
