@@ -2,5 +2,19 @@
   "projects": {
     "default": "demo-resto-saas",
     "dev": "resto-saas-dev"
-  }
+  },
+  "targets": {
+    "prod": {
+      "hosting": {
+        "staff": [
+          "TON-PROJET",
+          "project-dae3c30b-f831-446c-9bb"
+        ],
+        "client": [
+          "project-dae3c30b-f831-446c-9bb-client"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

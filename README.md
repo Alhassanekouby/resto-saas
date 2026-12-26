@@ -138,3 +138,29 @@ Aucune donnée de carte n'est stockée ; seuls les 4 derniers chiffres du télé
 - Le code est écrit en français : chaque texte affiché passe par `tr('texte français')`,
   traduit dans `packages/core/lib/src/translations.dart`. Messages du serveur :
   `functions/src/i18n/messages.ts`. Menu : traductions saisies dans le back-office.
+
+## Application Android (back-office : serveurs, cuisine, caisse)
+
+Le back-office `apps/staff` fonctionne aussi sur Android (téléphone ou tablette).
+
+1. Installer Android Studio (version « Mac with Intel chip » sur Mac Intel), puis le SDK.
+2. Dans `apps/staff` : `flutter create --platforms=android --org com.restosaas .`
+3. Autoriser la connexion aux émulateurs en développement (HTTP) dans
+   `android/app/src/debug/AndroidManifest.xml` : `<application android:usesCleartextTraffic="true" />`
+4. Lancer un émulateur Android, puis `flutter run` (l'appli joint les émulateurs Firebase via 10.0.2.2).
+   Sur un vrai téléphone : `flutter run --dart-define=EMULATOR_HOST=<IP du Mac>` et émulateurs
+   Firebase démarrés avec `host: 0.0.0.0`.
+
+Sur Android, l'impression (tickets, QR codes) se fait pour l'instant depuis la version web ;
+une imprimante de tickets Bluetooth est prévue ensuite.
+
+## Mise en ligne sur votre projet Firebase
+
+- Développement : `flutter run` utilise les émulateurs (projet `demo-resto-saas`), comme avant.
+- Production : `flutter build web` utilise votre projet, configuré par `flutterfire configure`
+  (fichiers `lib/firebase_options.dart`, à ne pas modifier à la main).
+- Deux sites d'hébergement : back-office (cible `staff`) et menu client (cible `client`).
+- Les Cloud Functions demandent le forfait Blaze. Créer une alerte de budget dans Google Cloud.
+- Le paiement mobile money reste désactivé en production tant qu'aucun opérateur n'est branché.
+- Super administrateur en production : `set-super-admin:prod` avec une clé de compte de service
+  rangée HORS du dépôt (jamais commitée), puis « Mot de passe oublié ? » pour choisir le mot de passe.

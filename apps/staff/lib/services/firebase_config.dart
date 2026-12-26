@@ -1,17 +1,18 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+
+import '../firebase_options.dart';
 
 /// Configuration Firebase.
 ///
-/// Pendant le développement, l'application parle uniquement aux
-/// émulateurs locaux, avec un projet « demo- » : aucune donnée réelle,
-/// aucun compte Firebase nécessaire.
-///
-/// Pour la production, ces valeurs seront générées par
-/// `flutterfire configure` et l'application lancée avec
-/// `--dart-define=USE_EMULATORS=false`.
+/// - `flutter run` (développement) : émulateurs locaux, projet « demo- »,
+///   aucune donnée réelle.
+/// - `flutter build` (production) : votre projet Firebase, avec les
+///   identifiants écrits par `flutterfire configure` dans firebase_options.dart.
+/// On peut forcer l'un ou l'autre avec --dart-define=USE_EMULATORS=true|false.
 class FirebaseConfig {
   static const bool useEmulators =
-      bool.fromEnvironment('USE_EMULATORS', defaultValue: true);
+      bool.fromEnvironment('USE_EMULATORS', defaultValue: !kReleaseMode);
 
   static const String functionsRegion = 'europe-west1';
 
@@ -20,12 +21,31 @@ class FirebaseConfig {
       'CLIENT_APP_URL',
       defaultValue: 'http://localhost:5050');
 
-  static const FirebaseOptions options = FirebaseOptions(
-    apiKey: 'demo-api-key',
-    appId: '1:000000000000:web:0000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'demo-resto-saas',
-    authDomain: 'demo-resto-saas.firebaseapp.com',
-    storageBucket: 'demo-resto-saas.appspot.com',
-  );
+  /// Adresse des émulateurs vue depuis l'appareil :
+  /// - navigateur sur le Mac : 127.0.0.1 ;
+  /// - émulateur Android : 10.0.2.2 (c'est le Mac, vu depuis l'émulateur) ;
+  /// - téléphone réel : l'adresse IP du Mac, via --dart-define=EMULATOR_HOST=192.168.x.x
+  static String get emulatorHost {
+    const fromBuild = String.fromEnvironment('EMULATOR_HOST');
+    if (fromBuild.isNotEmpty) return fromBuild;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) return '10.0.2.2';
+    return '127.0.0.1';
+  }
+
+  static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static FirebaseOptions get _demoOptions => FirebaseOptions(
+        apiKey: 'demo-api-key',
+        appId: _isAndroid
+            ? '1:000000000000:android:0000000000000000'
+            : '1:000000000000:web:0000000000000000',
+        messagingSenderId: '000000000000',
+        projectId: 'demo-resto-saas',
+        authDomain: 'demo-resto-saas.firebaseapp.com',
+        storageBucket: 'demo-resto-saas.appspot.com',
+      );
+
+  /// Options utilisées au démarrage.
+  static FirebaseOptions get options =>
+      useEmulators ? _demoOptions : DefaultFirebaseOptions.currentPlatform;
 }
