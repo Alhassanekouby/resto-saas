@@ -4,14 +4,13 @@
     "dev": "resto-saas-dev"
   },
   "targets": {
-    "prod": {
+    "saas-resto-dev": {
       "hosting": {
         "staff": [
-          "TON-PROJET",
-          "project-dae3c30b-f831-446c-9bb"
+          "saas-resto-dev-admin"
         ],
         "client": [
-          "project-dae3c30b-f831-446c-9bb-client"
+          "saas-resto-dev-menu"
         ]
       }
     }
