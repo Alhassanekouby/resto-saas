@@ -75,7 +75,12 @@ class _KioskPageState extends State<KioskPage> {
         body: SafeArea(
           child: switch (_step) {
             _Step.welcome => Center(
-                child: Column(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: FramedCard(
+                  borderWidth: 6,
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const LanguageButton(remember: false),
@@ -94,6 +99,8 @@ class _KioskPageState extends State<KioskPage> {
                       ],
                     ),
                   ],
+                ),
+                ),
                 ),
               ),
             _Step.ordering => Column(
@@ -147,17 +154,27 @@ class _KioskPageState extends State<KioskPage> {
   }
 
   Widget _bigChoice(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    // Grands boutons très contrastés, faciles à toucher et à lire de loin.
     return SizedBox(
       width: 240,
       height: 200,
-      child: FilledButton.tonal(
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: RestoColors.green,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: RestoColors.yellow, width: 5),
+          ),
+        ),
         onPressed: onTap,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 64),
             const SizedBox(height: 12),
-            Text(label, style: Theme.of(context).textTheme.headlineSmall),
+            Text(label,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.white)),
           ],
         ),
       ),

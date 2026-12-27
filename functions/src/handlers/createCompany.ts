@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db, auth } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { writeAudit } from '../lib/audit';
 import { getOrCreateUser, assertFreeOrSameCompany, invitationLinkForDev } from '../lib/users';
 import { createCompanySchema } from '../domain/schemas';
@@ -13,7 +13,7 @@ import { localized } from '../i18n/translate';
  * F1 — Le super administrateur crée une entreprise cliente
  * et son administrateur.
  */
-export const createCompany = onCall(localized(async (request) => {
+export const createCompany = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   enforce(canCreateCompany(caller.claims));
   const input = parseInput(createCompanySchema, request.data);
@@ -25,9 +25,9 @@ export const createCompany = onCall(localized(async (request) => {
     .collection('companies')
     .where('country', '==', country.code)
     .where('taxId', '==', taxId)
-    .limit(1)
     .get();
-  if (!duplicate.empty) {
+  // Un compte supprimé libère son identifiant fiscal.
+  if (duplicate.docs.some((d) => d.get('status') !== 'deleted')) {
     throw new HttpsError('already-exists', `Une entreprise avec ce ${country.taxIdLabel} existe déjà.`);
   }
 

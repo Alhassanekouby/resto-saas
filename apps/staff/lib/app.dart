@@ -8,18 +8,19 @@ class StaffApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF0B6E4F); // vert, modifiable par le designer
     return LanguageScope(
       child: MaterialApp(
       title: tr('Resto SaaS — Back-office'),
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
-        useMaterial3: true,
+      // Thème commun : fond vert et bleu, cartes blanches, cadres jaunes.
+      theme: restoTheme().copyWith(
         inputDecorationTheme: const InputDecorationTheme(
           border: OutlineInputBorder(),
+          filled: true,
+          fillColor: Colors.white,
         ),
       ),
+      builder: (context, child) => RestoBackground(child: child ?? const SizedBox.shrink()),
       home: const LanguageGate(child: AuthGate()),
       ),
     );

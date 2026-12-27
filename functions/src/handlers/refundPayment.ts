@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { writeAudit } from '../lib/audit';
 import { restaurantRefOf, readOpenSession, orderAmounts } from '../lib/settlement';
 import { refundPaymentSchema } from '../domain/schemas';
@@ -19,7 +19,7 @@ import { localized } from '../i18n/translate';
  * Le remboursement sort de la caisse ouverte (espèces) ou repasse par le
  * prestataire (mobile money : immédiat avec le prestataire simulé).
  */
-export const refundPayment = onCall(localized(async (request) => {
+export const refundPayment = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(refundPaymentSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));

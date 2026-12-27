@@ -42,6 +42,7 @@ Map<String, dynamic> buildOrderPayload({
   String? tableLabel,
   String? customerName,
   String? note,
+  CouponQuote? coupon,
 }) {
   return <String, dynamic>{
     'companyId': companyId,
@@ -52,7 +53,9 @@ Map<String, dynamic> buildOrderPayload({
     if (customerName != null && customerName.isNotEmpty) 'customerName': customerName,
     if (note != null && note.isNotEmpty) 'note': note,
     'idempotencyKey': cart.idempotencyKey,
-    'expectedTotal': cart.total,
+    // Avec un code promo, le total attendu est celui après réduction.
+    'expectedTotal': coupon == null ? cart.total : cart.total - coupon.discount,
+    if (coupon != null) 'couponCode': coupon.code,
     'items': [for (final l in cart.lines) l.toItem()],
   };
 }
@@ -110,3 +113,66 @@ Future<OrderResult> placeOrder({
     note: note,
   ));
 }
+
+/// Réduction d'un code promo calculée par le serveur pour le panier.
+class CouponQuote {
+  CouponQuote({required this.code, required this.discount, required this.subtotal, this.label});
+  final String code;
+  final int discount;
+  final int subtotal;
+  final String? label;
+}
+
+/// Activation des codes promo dans l'écran de commande (client connecté).
+class CouponSupport {
+  const CouponSupport({required this.hasAccount, required this.onSignIn});
+
+  /// Vrai si le client est connecté avec un compte (pas en anonyme).
+  final bool Function() hasAccount;
+
+  /// Ouvre la connexion / création de compte.
+  final Future<void> Function() onSignIn;
+}
+
+/// Demande au serveur la réduction d'un code promo sur le panier.
+Future<CouponQuote> previewCoupon({
+  required String companyId,
+  required String restaurantId,
+  required Cart cart,
+  required String code,
+}) async {
+  try {
+    final result = await FirebaseFunctions.instanceFor(region: functionsRegion)
+        .httpsCallable('previewCoupon')
+        .call(<String, dynamic>{
+      'companyId': companyId,
+      'restaurantId': restaurantId,
+      'code': code.trim().toUpperCase(),
+      'items': [
+        for (final l in cart.lines)
+          {
+            'productId': l.toItem()['productId'],
+            'quantity': l.toItem()['quantity'],
+            'selections': l.toItem()['selections'] ?? const [],
+          }
+      ],
+      'lang': appLanguage.value,
+    });
+    final d = Map<String, dynamic>.from(result.data as Map);
+    return CouponQuote(
+      code: '${d['code']}',
+      discount: (d['discount'] as num).toInt(),
+      subtotal: (d['subtotal'] as num).toInt(),
+      label: d['label'] as String?,
+    );
+  } on FirebaseFunctionsException catch (e) {
+    throw OrderException(e.message ?? tr('Code promo refusé.'), code: e.code);
+  }
+}
+
+/// Libellés des coupons créés automatiquement (parrainage), traduits.
+String couponLabel(String label) => switch (label) {
+      'Bienvenue (parrainage)' => tr('Bienvenue (parrainage)'),
+      'Merci pour votre parrainage' => tr('Merci pour votre parrainage'),
+      _ => label,
+    };

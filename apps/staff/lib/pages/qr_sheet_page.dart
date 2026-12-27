@@ -2,10 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:resto_core/resto_core.dart';
-import 'package:web/web.dart' as web;
 
 import '../services/firebase_config.dart';
 import '../widgets/accessible_restaurants.dart';
+import '../services/platform_actions.dart';
 
 /// Planche de QR codes à imprimer : un par table, plus « à emporter ».
 class QrSheetPage extends StatelessWidget {
@@ -33,7 +33,7 @@ class QrSheetPage extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
-              onPressed: () => web.window.print(),
+              onPressed: () => printPage(context),
               icon: const Icon(Icons.print),
               label: Text(tr('Imprimer')),
             ),

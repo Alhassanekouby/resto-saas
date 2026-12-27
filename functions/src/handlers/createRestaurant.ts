@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { writeAudit } from '../lib/audit';
 import { createRestaurantSchema } from '../domain/schemas';
 import { canCreateRestaurant } from '../domain/permissions';
@@ -21,7 +21,7 @@ function isValidTimezone(tz: string): boolean {
  * F2 — L'administrateur client crée un établissement.
  * Le code établissement est unique dans l'entreprise.
  */
-export const createRestaurant = onCall(localized(async (request) => {
+export const createRestaurant = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(createRestaurantSchema, request.data);
   enforce(canCreateRestaurant(caller.claims, input.companyId));
@@ -60,6 +60,7 @@ export const createRestaurant = onCall(localized(async (request) => {
       name: input.name,
       code: input.code,
       address: input.address,
+      city: input.city ?? null,
       phone: input.phone,
       email: input.email ?? null,
       cuisineType: input.cuisineType ?? null,

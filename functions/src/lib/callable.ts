@@ -1,4 +1,4 @@
-import { HttpsError, CallableRequest } from 'firebase-functions/v2/https';
+import { HttpsError, CallableRequest, CallableOptions } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { Decision } from '../domain/permissions';
 import { ROLES, Role, UserClaims } from '../domain/roles';
@@ -38,3 +38,14 @@ export function enforce(decision: Decision): void {
     throw new HttpsError('permission-denied', decision.reason);
   }
 }
+
+/**
+ * Options communes des Cloud Functions appelables.
+ * App Check : quand ENFORCE_APP_CHECK=true (fichier functions/.env.<projet>),
+ * seuls les appels venant de VOS applications (navigateur vérifié par
+ * reCAPTCHA, téléphone vérifié par Play Integrity) sont acceptés.
+ * À activer une fois les applications construites avec leur clé App Check.
+ */
+export const callableOptions: CallableOptions = {
+  enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true',
+};

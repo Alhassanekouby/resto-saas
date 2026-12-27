@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db, auth } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { writeAudit } from '../lib/audit';
 import { getOrCreateUser, assertFreeOrSameCompany, invitationLinkForDev } from '../lib/users';
 import { inviteEmployeeSchema } from '../domain/schemas';
@@ -12,7 +12,7 @@ import { localized } from '../i18n/translate';
  * F3 — Un responsable invite un employé et lui attribue un rôle
  * et des établissements.
  */
-export const inviteEmployee = onCall(localized(async (request) => {
+export const inviteEmployee = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(inviteEmployeeSchema, request.data);
   enforce(canInviteEmployee(caller.claims, input.companyId, input.role, input.restaurantIds));

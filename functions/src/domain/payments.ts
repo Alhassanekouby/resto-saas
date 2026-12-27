@@ -44,12 +44,35 @@ export function assertPayableAmount(amount: number, remaining: number): void {
 }
 
 /** Monnaie à rendre pour un paiement en espèces. */
-export function changeDue(amount: number, tendered: number | undefined): number {
+export function changeDue(amount: number, tendered: number | undefined, tip = 0): number {
   if (tendered === undefined) return 0;
-  if (!Number.isInteger(tendered) || tendered < amount) {
+  if (!Number.isInteger(tendered) || tendered < amount + tip) {
     throw new PaymentError('Le montant reçu est inférieur au montant à payer.');
   }
-  return tendered - amount;
+  return tendered - amount - tip;
+}
+
+/**
+ * Pourboire : facultatif, versé en plus de l'addition. Il n'entre ni dans
+ * le chiffre d'affaires ni dans la TVA ; il est suivi à part (caisse,
+ * ticket, tableau de bord). Plafonné au montant de l'addition, pour éviter
+ * une faute de frappe.
+ */
+export function assertTip(tip: number, billTotal: number): void {
+  if (!Number.isInteger(tip) || tip < 0) throw new PaymentError('Pourboire invalide.');
+  if (tip > billTotal) {
+    throw new PaymentError(`Pourboire trop élevé (maximum : ${billTotal}).`);
+  }
+}
+
+/** Suggestions de pourboire (pourcentages) appliquées à un montant, arrondies à l'unité. */
+export function tipSuggestions(amount: number, percents: number[]): { percent: number; tip: number; total: number }[] {
+  return percents
+    .filter((p) => Number.isFinite(p) && p > 0 && p <= 100)
+    .map((percent) => {
+      const tip = Math.round((amount * percent) / 100);
+      return { percent, tip, total: amount + tip };
+    });
 }
 
 /** Un remboursement ne dépasse jamais ce qui reste remboursable sur le paiement. */
@@ -66,6 +89,8 @@ export interface SessionMovement {
   method: PaymentMethod;
   kind: 'payment' | 'refund';
   amount: number;
+  /** Pourboire encaissé avec ce paiement (en plus de l'addition). */
+  tip?: number;
 }
 
 export interface SessionReport {
@@ -78,6 +103,9 @@ export interface SessionReport {
   difference: number;
   paymentsCount: number;
   refundsCount: number;
+  /** Pourboires par moyen de paiement ; ceux en espèces sont dans le tiroir. */
+  tipsByMethod: Record<PaymentMethod, number>;
+  tipsTotal: number;
 }
 
 /**
@@ -96,7 +124,9 @@ export function closeSessionReport(
   const totalsByMethod = { cash: 0, orange_money: 0, mtn_momo: 0 } as Record<PaymentMethod, number>;
   let cashIn = 0;
   let cashOut = 0;
+  const tipsByMethod = { cash: 0, orange_money: 0, mtn_momo: 0 } as Record<PaymentMethod, number>;
   for (const m of movements) {
+    if (m.kind === 'payment' && m.tip) tipsByMethod[m.method] += m.tip;
     const signed = m.kind === 'payment' ? m.amount : -m.amount;
     totalsByMethod[m.method] += signed;
     if (m.method === 'cash') {
@@ -104,7 +134,8 @@ export function closeSessionReport(
       else cashOut += m.amount;
     }
   }
-  const expectedCash = openingFloat + cashIn - cashOut;
+  // Les pourboires en espèces sont dans le tiroir : ils sont attendus aussi.
+  const expectedCash = openingFloat + cashIn + tipsByMethod.cash - cashOut;
   return {
     openingFloat,
     totalsByMethod,
@@ -115,6 +146,8 @@ export function closeSessionReport(
     difference: countedCash - expectedCash,
     paymentsCount: movements.filter((m) => m.kind === 'payment').length,
     refundsCount: movements.filter((m) => m.kind === 'refund').length,
+    tipsByMethod,
+    tipsTotal: tipsByMethod.cash + tipsByMethod.orange_money + tipsByMethod.mtn_momo,
   };
 }
 

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'catalog.dart';
+import 'countries.dart';
 import 'i18n.dart';
 
 /// Un produit du menu tel que l'affiche l'écran de commande.
@@ -18,6 +19,9 @@ class MenuProduct {
     required this.allergens,
     required this.optionGroups,
     required this.maxQuantity,
+    this.imageUrl,
+    this.promoLabel,
+    this.promoActive = false,
   });
 
   final String id;
@@ -31,10 +35,32 @@ class MenuProduct {
   final List<OptionGroup> optionGroups;
   final int maxQuantity;
 
-  /// Prix appliqué : le prix promo s'il existe.
-  int get effectivePrice => promoPrice ?? price;
+  /// Photo du produit (stockage de l'établissement).
+  final String? imageUrl;
 
-  static MenuProduct fromMap(String id, Map<String, dynamic> d) => MenuProduct(
+  /// Libellé de l'offre (ex. « Offre de la semaine »), facultatif.
+  final String? promoLabel;
+
+  /// Vrai si l'offre est valable aujourd'hui (même règle que le serveur).
+  final bool promoActive;
+
+  /// Prix appliqué : le prix promo si l'offre est valable aujourd'hui.
+  int get effectivePrice => promoActive ? promoPrice! : price;
+
+  /// Règle commune avec le serveur (functions/src/domain/orders.ts).
+  static bool isPromoActive(Map<String, dynamic> d, String today) {
+    final price = (d['price'] as num?)?.toInt() ?? 0;
+    final promo = (d['promoPrice'] as num?)?.toInt();
+    if (promo == null || promo < 0 || promo >= price) return false;
+    final from = d['promoFrom'] as String?;
+    final until = d['promoUntil'] as String?;
+    if (from != null && from.isNotEmpty && today.compareTo(from) < 0) return false;
+    if (until != null && until.isNotEmpty && today.compareTo(until) > 0) return false;
+    return true;
+  }
+
+  /// [today] : jour d'activité de l'établissement (AAAA-MM-JJ).
+  static MenuProduct fromMap(String id, Map<String, dynamic> d, {String? today}) => MenuProduct(
         id: id,
         // Nom et description dans la langue du client, si le restaurant les a traduits.
         name: localizedField(d, 'name'),
@@ -49,6 +75,9 @@ class MenuProduct {
             if (g is Map) OptionGroup.fromMap(Map<String, dynamic>.from(g)),
         ],
         maxQuantity: (d['maxQuantity'] as num?)?.toInt() ?? 50,
+        imageUrl: d['imageUrl'] as String?,
+        promoLabel: d['promoLabel'] as String?,
+        promoActive: isPromoActive(d, today ?? businessDayKey(DateTime.now().toUtc(), null)),
       );
 }
 

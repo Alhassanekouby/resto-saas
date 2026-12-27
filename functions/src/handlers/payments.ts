@@ -1,7 +1,7 @@
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { writeAudit } from '../lib/audit';
 import { readSettlement, readOpenSession, orderAmounts, applyPaymentToOrder, restaurantRefOf } from '../lib/settlement';
 import {
@@ -10,7 +10,7 @@ import {
 import { canActInRestaurant } from '../domain/permissions';
 import { CASH_ROLES } from '../domain/cancellation';
 import {
-  assertPayableAmount, changeDue, remainingDue, normalizePhone, PaymentError, signPayload, verifySignature,
+  assertPayableAmount, assertTip, changeDue, remainingDue, normalizePhone, PaymentError, signPayload, verifySignature,
 } from '../domain/payments';
 import { getProvider, isEmulator, webhookSecret } from '../payments/provider';
 import { localized, translateMessage, languageOf } from '../i18n/translate';
@@ -21,7 +21,7 @@ function asHttps(err: unknown): never {
 }
 
 /** $2 — Encaissement en espèces, total ou partiel (paiement en plusieurs fois). */
-export const recordCashPayment = onCall(localized(async (request) => {
+export const recordCashPayment = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(recordCashPaymentSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -46,7 +46,8 @@ export const recordCashPayment = onCall(localized(async (request) => {
         .filter((d) => d.get('status') === 'pending')
         .reduce((s, d) => s + Number(d.get('amount')), 0);
       assertPayableAmount(input.amount, remainingDue(total, paid + pendingSum, refunded));
-      const change = changeDue(input.amount, input.tendered);
+      assertTip(input.tip, total);
+      const change = changeDue(input.amount, input.tendered, input.tip);
 
       tx.set(paymentRef, {
         id: paymentRef.id,
@@ -56,7 +57,8 @@ export const recordCashPayment = onCall(localized(async (request) => {
         orderNumber: reads.order.get('displayNumber'),
         method: 'cash',
         amount: input.amount,
-        tendered: input.tendered ?? input.amount,
+        tip: input.tip,
+        tendered: input.tendered ?? input.amount + input.tip,
         change,
         currency: reads.order.get('currency'),
         status: 'succeeded',
@@ -66,11 +68,12 @@ export const recordCashPayment = onCall(localized(async (request) => {
         createdAt: FieldValue.serverTimestamp(),
         confirmedAt: FieldValue.serverTimestamp(),
       });
-      const result = applyPaymentToOrder(tx, reads, { id: paymentRef.id, method: 'cash', amount: input.amount, change }, caller.uid);
+      const result = applyPaymentToOrder(tx, reads,
+        { id: paymentRef.id, method: 'cash', amount: input.amount, change, tip: input.tip }, caller.uid);
       writeAudit(tx, {
         companyId: input.companyId, action: 'payment.cash_recorded', actor: caller,
         targetType: 'payment', targetId: paymentRef.id,
-        details: { orderId: input.orderId, amount: input.amount, change },
+        details: { orderId: input.orderId, amount: input.amount, change, tip: input.tip },
       });
       return { paymentId: paymentRef.id, change, ...result };
     });
@@ -83,7 +86,7 @@ export const recordCashPayment = onCall(localized(async (request) => {
  * $1 — Demande de paiement mobile money. Le paiement reste « en attente »
  * jusqu'à la notification signée du prestataire.
  */
-export const initiateMobilePayment = onCall(localized(async (request) => {
+export const initiateMobilePayment = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(initiateMobilePaymentSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -118,6 +121,7 @@ export const initiateMobilePayment = onCall(localized(async (request) => {
         .filter((d) => d.get('status') === 'pending')
         .reduce((s, d) => s + Number(d.get('amount')), 0);
       assertPayableAmount(input.amount, remainingDue(total, paid + pendingSum, refunded));
+      assertTip(input.tip, total);
       const currency = String(reads.order.get('currency'));
       tx.set(paymentRef, {
         id: paymentRef.id,
@@ -127,6 +131,9 @@ export const initiateMobilePayment = onCall(localized(async (request) => {
         orderNumber: reads.order.get('displayNumber'),
         method: input.method,
         amount: input.amount,
+        tip: input.tip,
+        // Somme prélevée sur le compte mobile money : addition + pourboire.
+        chargedAmount: input.amount + input.tip,
         change: 0,
         currency,
         // Seuls les 4 derniers chiffres sont conservés (minimisation des données).
@@ -142,7 +149,7 @@ export const initiateMobilePayment = onCall(localized(async (request) => {
       writeAudit(tx, {
         companyId: input.companyId, action: 'payment.mobile_initiated', actor: caller,
         targetType: 'payment', targetId: paymentRef.id,
-        details: { orderId: input.orderId, amount: input.amount, method: input.method },
+        details: { orderId: input.orderId, amount: input.amount, tip: input.tip, method: input.method },
       });
       return { currency };
     });
@@ -157,7 +164,7 @@ export const initiateMobilePayment = onCall(localized(async (request) => {
 
   try {
     const res = await provider.initiate({
-      paymentId: paymentRef.id, amount: input.amount, currency: created.currency, phone, method: input.method,
+      paymentId: paymentRef.id, amount: input.amount + input.tip, currency: created.currency, phone, method: input.method,
     });
     await paymentRef.update({ providerRef: res.providerRef, updatedAt: FieldValue.serverTimestamp() });
     return {
@@ -195,7 +202,8 @@ export async function processProviderNotification(rawBody: string, signature: st
     if (payment.get('status') !== 'pending') {
       return { httpStatus: 200, body: { status: payment.get('status'), duplicate: true } };
     }
-    if (payment.get('providerRef') !== n.providerRef || Number(payment.get('amount')) !== n.amount) {
+    const charged = Number(payment.get('chargedAmount') ?? payment.get('amount'));
+    if (payment.get('providerRef') !== n.providerRef || charged !== n.amount) {
       return { httpStatus: 409, body: { error: 'La notification ne correspond pas au paiement.' } };
     }
     const reads = await readSettlement(tx, n.companyId, n.restaurantId, String(payment.get('orderId')));
@@ -206,11 +214,12 @@ export async function processProviderNotification(rawBody: string, signature: st
       return { httpStatus: 200, body: { status: 'failed' } };
     }
     tx.update(paymentRef, { status: 'succeeded', confirmedAt: FieldValue.serverTimestamp() });
+    const tip = Number(payment.get('tip') ?? 0);
     const result = applyPaymentToOrder(tx, reads,
-      { id: paymentRef.id, method: String(payment.get('method')), amount: n.amount }, actor.uid);
+      { id: paymentRef.id, method: String(payment.get('method')), amount: n.amount - tip, tip }, actor.uid);
     writeAudit(tx, {
       companyId: n.companyId, action: 'payment.mobile_confirmed', actor, targetType: 'payment', targetId: paymentRef.id,
-      details: { orderId: payment.get('orderId'), amount: n.amount },
+      details: { orderId: payment.get('orderId'), amount: n.amount - tip, tip },
     });
     return { httpStatus: 200, body: { status: 'succeeded', ...result } };
   });
@@ -232,7 +241,7 @@ export const paymentWebhook = onRequest(async (req, res) => {
  * Émulateur uniquement — joue le rôle du prestataire : fabrique une
  * notification signée et la fait passer par le MÊME traitement que le webhook.
  */
-export const simulateMobilePayment = onCall(localized(async (request) => {
+export const simulateMobilePayment = onCall(callableOptions, localized(async (request) => {
   if (!isEmulator()) throw new HttpsError('permission-denied', 'Simulation disponible uniquement en développement.');
   const caller = requireCaller(request);
   const input = parseInput(simulateMobilePaymentSchema, request.data);
@@ -245,7 +254,7 @@ export const simulateMobilePayment = onCall(localized(async (request) => {
     paymentId: input.paymentId,
     providerRef: payment.get('providerRef'),
     status: input.outcome,
-    amount: Number(payment.get('amount')),
+    amount: Number(payment.get('chargedAmount') ?? payment.get('amount')),
   });
   const out = await processProviderNotification(rawBody, signPayload(webhookSecret(), rawBody));
   if (out.httpStatus !== 200) throw new HttpsError('failed-precondition', String((out.body as { error?: string }).error));

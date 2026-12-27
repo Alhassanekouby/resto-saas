@@ -85,11 +85,12 @@ export function applyPaymentToOrder(
     paymentStatus,
     updatedAt: FieldValue.serverTimestamp(),
   };
+  if (payment.tip && payment.tip > 0) update.tipTotal = FieldValue.increment(payment.tip);
 
   let number: string | null = reads.order.get('receiptNumber') ?? null;
   // R1 — Statistiques du jour : chiffre d'affaires par moyen de paiement,
   // et ventes par produit quand la commande est soldée.
-  let delta = paymentDelta(payment.method, payment.amount);
+  let delta = paymentDelta(payment.method, payment.amount, payment.tip ?? 0);
   if (paymentStatus === 'paid' && !number) {
     const lines = ((reads.order.get('lines') as PaidLine[] | undefined) ?? []).map((l) => ({
       productId: String(l.productId), name: String(l.name), quantity: Number(l.quantity), lineTotal: Number(l.lineTotal),
@@ -102,7 +103,10 @@ export function applyPaymentToOrder(
     number = receiptNumber(reads.receiptYear, sequence);
     const succeeded: ReceiptPayment[] = reads.orderPayments.docs
       .filter((d) => d.get('status') === 'succeeded' && d.id !== payment.id)
-      .map((d) => ({ id: d.id, method: String(d.get('method')), amount: Number(d.get('amount')), change: Number(d.get('change') ?? 0) }));
+      .map((d) => ({
+        id: d.id, method: String(d.get('method')), amount: Number(d.get('amount')),
+        change: Number(d.get('change') ?? 0), tip: Number(d.get('tip') ?? 0),
+      }));
     succeeded.push(payment);
     const c = reads.company;
     const r = reads.restaurant;

@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { writeAudit } from '../lib/audit';
 import { restaurantRefOf, orderAmounts } from '../lib/settlement';
 import { cancelOrderSchema } from '../domain/schemas';
@@ -19,7 +19,7 @@ const FLOOR_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'] a
  * Les tickets cuisine sont retirés et le numéro quitte l'écran public.
  * La commande n'est jamais supprimée : elle reste dans l'historique.
  */
-export const cancelOrder = onCall(localized(async (request) => {
+export const cancelOrder = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(cancelOrderSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, FLOOR_ROLES));

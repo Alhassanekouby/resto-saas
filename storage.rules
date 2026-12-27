@@ -1,18 +1,28 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Photos et logos d'un établissement : lecture publique (menus),
-    // écriture par l'administration de l'entreprise ou le gérant de cet établissement.
-    match /companies/{companyId}/restaurants/{restaurantId}/{allPaths=**} {
+    // Photo du produit (UNE seule par produit, fichier « photo ») : lecture
+    // publique pour le menu, écriture par l'administration de l'entreprise ou
+    // le gérant de cet établissement uniquement. JPEG, PNG ou WebP < 2 Mo.
+    // Suppression autorisée aussi pour les anciens noms de fichier.
+    match /companies/{companyId}/restaurants/{restaurantId}/products/{productId}/{fileName} {
       allow read: if true;
-      allow write: if request.auth != null
+      allow write: if canEditCatalog(companyId, restaurantId)
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)')
+        && fileName == 'photo';
+      allow delete: if canEditCatalog(companyId, restaurantId);
+    }
+
+    function canEditCatalog(companyId, restaurantId) {
+      return request.auth != null
         && request.auth.token.companyId == companyId
         && (request.auth.token.role in ['company_admin', 'owner']
             || (request.auth.token.role == 'manager'
-                && restaurantId in request.auth.token.restaurantIds))
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+                && restaurantId in request.auth.token.restaurantIds));
     }
+
+    // Tout le reste est fermé.
     match /{allPaths=**} {
       allow read, write: if false;
     }

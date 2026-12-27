@@ -94,9 +94,76 @@ class Api {
   Future<Map<String, dynamic>> simulateMobilePayment(Map<String, dynamic> data) =>
       _call('simulateMobilePayment', data);
 
+  /// Addition d'une commande (avant paiement), avec suggestions de pourboire.
+  Future<Map<String, dynamic>> issueBill({
+    required String companyId,
+    required String restaurantId,
+    required String orderId,
+  }) =>
+      _call('issueBill', {'companyId': companyId, 'restaurantId': restaurantId, 'orderId': orderId});
+
+  /// Super administrateur : activer la galaxie partenaire.
+  Future<Map<String, dynamic>> setPlatformSettings({required bool marketplaceEnabled}) =>
+      _call('setPlatformSettings', {'marketplaceEnabled': marketplaceEnabled});
+
+  /// Super administrateur : inclure ou retirer une entreprise de la galaxie.
+  Future<Map<String, dynamic>> setCompanyMarketplace({required String companyId, required bool listed}) =>
+      _call('setCompanyMarketplace', {'companyId': companyId, 'listed': listed});
+
   Future<Map<String, dynamic>> cancelOrder(Map<String, dynamic> data) =>
       _call('cancelOrder', data);
 
   Future<Map<String, dynamic>> refundPayment(Map<String, dynamic> data) =>
       _call('refundPayment', data);
+
+  /// Super administrateur : suspend, reactivate, cancel ou delete.
+  Future<Map<String, dynamic>> manageCompany({
+    required String companyId,
+    required String action,
+    required String reason,
+    String? confirmName,
+  }) =>
+      _call('manageCompany', {
+        'companyId': companyId,
+        'action': action,
+        'reason': reason,
+        if (confirmName != null) 'confirmName': confirmName,
+      });
+
+  /// Fidélité : créer ou modifier un coupon (public ou offert à un client).
+  Future<Map<String, dynamic>> saveCoupon(Map<String, dynamic> data) => _call('saveCoupon', data);
+
+  /// Fidélité : suspendre (« blocked ») ou rétablir (« active ») les avantages d'un client.
+  Future<Map<String, dynamic>> setCustomerStatus({
+    required String companyId,
+    required String customerUid,
+    required String status,
+    required String reason,
+  }) =>
+      _call('setCustomerStatus', {
+        'companyId': companyId,
+        'customerUid': customerUid,
+        'status': status,
+        'reason': reason,
+      });
+
+  /// Fidélité : réglages du parrainage.
+  Future<Map<String, dynamic>> saveLoyaltySettings(Map<String, dynamic> data) =>
+      _call('saveLoyaltySettings', data);
+
+  /// Extraction du tableau de bord : format « xlsx » ou « pdf ».
+  Future<Map<String, dynamic>> exportDashboard({
+    required String companyId,
+    required String restaurantId,
+    required String from,
+    required String to,
+    required String format,
+  }) =>
+      _call('exportDashboard', {
+        'companyId': companyId,
+        'restaurantId': restaurantId,
+        'from': from,
+        'to': to,
+        'format': format,
+      });
 }

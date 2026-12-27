@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { markOrderServedSchema } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { canMarkServed } from '../domain/board';
@@ -12,7 +12,7 @@ const FLOOR_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'] a
 /**
  * La commande prête a été remise au client : elle disparaît de l'écran public.
  */
-export const markOrderServed = onCall(localized(async (request) => {
+export const markOrderServed = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(markOrderServedSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, FLOOR_ROLES));

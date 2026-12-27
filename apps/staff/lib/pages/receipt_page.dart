@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
-import 'package:web/web.dart' as web;
 
 import 'cashier_page.dart' show paymentMethodLabels;
+import '../services/platform_actions.dart';
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
@@ -19,7 +19,7 @@ class ReceiptPage extends StatelessWidget {
         title: Text(tr('Ticket de caisse')),
         actions: [
           TextButton.icon(
-            onPressed: () => web.window.print(),
+            onPressed: () => printPage(context),
             icon: const Icon(Icons.print),
             label: Text(tr('Imprimer')),
           ),
@@ -88,6 +88,11 @@ class ReceiptPage extends StatelessWidget {
                         for (final opt in (l['options'] as List? ?? const []))
                           Text('   + $opt', style: mono),
                       ],
+                      if (r['discount'] is Map) ...[
+                        row(tr('Sous-total'), m(r['subtotal'])),
+                        row(tr('Réduction (code {0})', [(r['discount'] as Map)['code']]),
+                            '-${m((r['discount'] as Map)['amount'])}'),
+                      ],
                       const Divider(color: Colors.black54),
                       for (final v in (r['vatBreakdown'] as List? ?? const []))
                         row(
@@ -99,7 +104,12 @@ class ReceiptPage extends StatelessWidget {
                       const Divider(color: Colors.black54),
                       for (final p in (r['payments'] as List? ?? const []))
                         row(paymentMethodLabels[(p as Map)['method']] ?? '${p['method']}',
-                            m(p['amount'])),
+                            m(_int(p['amount']) + _int(p['tip']))),
+                      // Pourboire : hors total TTC et hors TVA.
+                      if (_int(r['tipTotal']) > 0) ...[
+                        row(tr('dont pourboire'), m(r['tipTotal'])),
+                        row(tr('Total payé'), m(r['totalPaid']), bold: true),
+                      ],
                       if (_int(r['change']) > 0) row(tr('Monnaie rendue'), m(r['change'])),
                       const SizedBox(height: 12),
                       Text(tr('Merci de votre visite !'), textAlign: TextAlign.center, style: mono),

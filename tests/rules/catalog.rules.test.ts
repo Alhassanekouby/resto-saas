@@ -183,3 +183,29 @@ describe('Menu multilingue', () => {
     })));
   });
 });
+
+describe('Photos et offres promotionnelles', () => {
+  const base = (extra: Record<string, unknown>) => product('managerA1', 'rA1', extra);
+  it('accepte une photo du stockage de l\'établissement et une offre datée', async () => {
+    await assertSucceeds(setDoc(doc(as(users.managerA1), ...productPath('rA1', 'p1')), base({
+      imageUrl: 'https://firebasestorage.googleapis.com/v0/b/x/o/photo.jpg?alt=media',
+      imagePath: `companies/${A}/restaurants/rA1/products/p1/photo`,
+      promoPrice: 5000, promoLabel: 'Offre de la semaine', promoFrom: '2026-12-20', promoUntil: '2026-12-31',
+    })));
+  });
+  it('refuse une photo hébergée ailleurs (lien piégé)', async () => {
+    await assertFails(setDoc(doc(as(users.managerA1), ...productPath('rA1', 'p1')), base({
+      imageUrl: 'https://site-pirate.example/photo.jpg',
+    })));
+  });
+  it('refuse le chemin de photo d\'un autre établissement', async () => {
+    await assertFails(setDoc(doc(as(users.managerA1), ...productPath('rA1', 'p1')), base({
+      imagePath: `companies/${A}/restaurants/rA2/products/p1/photo`,
+    })));
+  });
+  it('refuse une date de promotion mal formée', async () => {
+    await assertFails(setDoc(doc(as(users.managerA1), ...productPath('rA1', 'p1')), base({
+      promoPrice: 5000, promoUntil: '31/12/2026',
+    })));
+  });
+});

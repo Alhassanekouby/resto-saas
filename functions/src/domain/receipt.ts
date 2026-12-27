@@ -30,6 +30,9 @@ export interface ReceiptOrder {
   tableLabel: string | null;
   currency: string;
   total: number;
+  /** Total avant réduction (code promo), s'il y en a une. */
+  subtotal?: number;
+  discount?: { code: string; label?: string | null; amount: number } | null;
   vatTotal: number;
   vatBreakdown: { code: string; basisPoints: number; base: number; vat: number }[];
   lines: { name: string; quantity: number; unitPrice?: number; lineTotal?: number; options?: { name: string }[] }[];
@@ -40,6 +43,8 @@ export interface ReceiptPayment {
   method: string;
   amount: number;
   change?: number;
+  /** Pourboire versé avec ce paiement, hors total TTC. */
+  tip?: number;
 }
 
 /** Numéro de ticket : préfixe de l'établissement, année et séquence sur 6 chiffres. */
@@ -87,8 +92,15 @@ export function buildReceipt(
     })),
     vatBreakdown: order.vatBreakdown,
     vatTotal: order.vatTotal,
+    subtotal: order.subtotal ?? order.total,
+    discount: order.discount
+      ? { code: order.discount.code, label: order.discount.label ?? null, amount: order.discount.amount }
+      : null,
     total: order.total,
-    payments: payments.map((p) => ({ method: p.method, amount: p.amount, change: p.change ?? 0 })),
+    payments: payments.map((p) => ({ method: p.method, amount: p.amount, change: p.change ?? 0, tip: p.tip ?? 0 })),
     change: payments.reduce((s, p) => s + (p.change ?? 0), 0),
+    // Le pourboire ne fait pas partie du total TTC ni de la TVA.
+    tipTotal: payments.reduce((s, p) => s + (p.tip ?? 0), 0),
+    totalPaid: order.total + payments.reduce((s, p) => s + (p.tip ?? 0), 0),
   };
 }

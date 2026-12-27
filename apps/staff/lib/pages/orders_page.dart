@@ -6,6 +6,7 @@ import '../services/api.dart';
 import '../services/session.dart';
 import '../widgets/accessible_restaurants.dart';
 import '../widgets/form_dialog.dart';
+import 'bill_page.dart';
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
@@ -150,13 +151,37 @@ class _OrdersState extends State<_Orders> {
       leading: CircleAvatar(child: Text('${o['displayNumber'] ?? ''}')),
       title: Text('$where · ${formatMoney(_int(o['total']), '${o['currency'] ?? ''}')}'),
       subtitle: Text(orderStatusLabels[o['status']] ?? '${o['status']}'),
-      trailing: canCancel
-          ? OutlinedButton.icon(
-              onPressed: () => _cancel(d),
-              icon: const Icon(Icons.cancel_outlined),
-              label: Text(tr('Annuler')),
-            )
-          : null,
+      trailing: Wrap(spacing: 8, children: [
+        // Addition à présenter au client (avec suggestions de pourboire).
+        if (o['paymentStatus'] != 'paid')
+          OutlinedButton.icon(
+            onPressed: () => _bill(d),
+            icon: const Icon(Icons.request_quote_outlined),
+            label: Text(tr('Addition')),
+          ),
+        if (canCancel)
+          OutlinedButton.icon(
+            onPressed: () => _cancel(d),
+            icon: const Icon(Icons.cancel_outlined),
+            label: Text(tr('Annuler')),
+          ),
+      ]),
     );
+  }
+
+  Future<void> _bill(QueryDocumentSnapshot<Map<String, dynamic>> d) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      final restaurantRef = d.reference.parent.parent!;
+      final bill = await Api.instance.issueBill(
+        companyId: restaurantRef.parent.parent!.id,
+        restaurantId: restaurantRef.id,
+        orderId: d.id,
+      );
+      await navigator.push(MaterialPageRoute<void>(builder: (_) => BillPage(bill: bill)));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+    }
   }
 }

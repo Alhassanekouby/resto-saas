@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { writeAudit } from '../lib/audit';
 import { restaurantRefOf } from '../lib/settlement';
 import { openCashSessionSchema, closeCashSessionSchema } from '../domain/schemas';
@@ -12,7 +12,7 @@ import { businessDate } from '../domain/orders';
 import { localized } from '../i18n/translate';
 
 /** $3 — Ouverture de caisse avec un fond de caisse compté. Une seule caisse ouverte par établissement. */
-export const openCashSession = onCall(localized(async (request) => {
+export const openCashSession = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(openCashSessionSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -51,7 +51,7 @@ export const openCashSession = onCall(localized(async (request) => {
  * $3 / scénario 21 — Clôture : comptage des espèces, calcul de l'écart,
  * rapport du jour. Une session clôturée est définitive et non modifiable.
  */
-export const closeCashSession = onCall(localized(async (request) => {
+export const closeCashSession = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(closeCashSessionSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
@@ -76,6 +76,7 @@ export const closeCashSession = onCall(localized(async (request) => {
     const movements: SessionMovement[] = [
       ...payments.docs.filter((d) => d.get('status') === 'succeeded').map((d) => ({
         method: d.get('method') as PaymentMethod, kind: 'payment' as const, amount: Number(d.get('amount')),
+        tip: Number(d.get('tip') ?? 0),
       })),
       ...refunds.docs.map((d) => ({
         method: d.get('method') as PaymentMethod, kind: 'refund' as const, amount: Number(d.get('amount')),

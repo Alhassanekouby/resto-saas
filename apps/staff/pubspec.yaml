@@ -43,6 +43,12 @@ dependencies:
     path: ../../packages/core
   qr_flutter: ^4.1.0
   web: ^1.1.2
+  firebase_storage: ^14.2.0
+  image_picker: ^1.2.4
+  firebase_app_check: ^0.5.3
+  url_launcher: ^6.3.3
+  shared_preferences: ^2.5.6
+  connectivity_plus: ^7.3.2
 
 dev_dependencies:
   flutter_test:

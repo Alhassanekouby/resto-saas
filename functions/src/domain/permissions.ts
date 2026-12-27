@@ -94,3 +94,26 @@ export function canActInRestaurant(
   }
   return allow;
 }
+
+/** R1 — Tableau de bord et ses extractions : direction et gérant de l'établissement. */
+export function canViewDashboard(
+  caller: UserClaims | undefined,
+  companyId: string,
+  restaurantId: string,
+): Decision {
+  if (!caller || caller.companyId !== companyId) {
+    return deny('Vous n\'appartenez pas à cette entreprise.');
+  }
+  if (ALL_RESTAURANTS_ROLES.includes(caller.role as CompanyRole)) return allow;
+  if (caller.role === 'manager' && (caller.restaurantIds ?? []).includes(restaurantId)) return allow;
+  return deny('Seuls la direction et le gérant de l\'établissement voient le tableau de bord.');
+}
+
+/** Fidélité — coupons, réglages du parrainage, blocage d'un client : la direction. */
+export function canManageLoyalty(caller: UserClaims | undefined, companyId: string): Decision {
+  if (!caller || caller.companyId !== companyId) {
+    return deny('Vous n\'appartenez pas à cette entreprise.');
+  }
+  if (ALL_RESTAURANTS_ROLES.includes(caller.role as CompanyRole)) return allow;
+  return deny('Seuls l\'administrateur et le propriétaire gèrent les coupons et les clients.');
+}

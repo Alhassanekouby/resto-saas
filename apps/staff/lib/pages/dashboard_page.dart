@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
+import '../services/api.dart';
+import '../services/platform_actions.dart';
 import '../services/session.dart';
 import '../widgets/accessible_restaurants.dart';
 import 'cashier_page.dart' show paymentMethodLabels;
@@ -16,6 +20,8 @@ class PeriodStats {
   int paidOrdersTotal = 0;
   int vatCollected = 0;
   int refundsTotal = 0;
+  // Pourboires : hors chiffre d'affaires.
+  int tipsTotal = 0;
   int cancelledCount = 0;
   final Map<String, int> byMethod = {};
   final Map<String, int> byChannel = {};
@@ -31,6 +37,7 @@ class PeriodStats {
     paidOrdersTotal += _int(d['paidOrdersTotal']);
     vatCollected += _int(d['vatCollected']);
     refundsTotal += _int(d['refundsTotal']);
+    tipsTotal += _int(d['tipsTotal']);
     cancelledCount += _int(d['cancelledCount']);
     revenueByDay['${d['date']}'] = _int(d['revenue']);
     void sumMap(Map<String, int> into, Object? from) {
@@ -162,6 +169,18 @@ class _DashboardState extends State<_Dashboard> {
               selected: {_days},
               onSelectionChanged: (s) => setState(() => _days = s.first),
             ),
+            FilledButton.tonalIcon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => _ExportDialog(
+                  restaurant: _restaurant,
+                  from: _dayKeys.first,
+                  to: _dayKeys.last,
+                ),
+              ),
+              icon: const Icon(Icons.download),
+              label: Text(tr('Extraire (Excel, PDF)')),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -188,6 +207,7 @@ class _DashboardState extends State<_Dashboard> {
                   _Kpi(tr('Panier moyen'), m(stats.averageBasket), Icons.shopping_basket),
                   _Kpi(tr('TVA collectée'), m(stats.vatCollected), Icons.account_balance),
                   _Kpi(tr('Remboursements'), m(stats.refundsTotal), Icons.undo),
+                  _Kpi(tr('Pourboires (hors CA)'), m(stats.tipsTotal), Icons.volunteer_activism),
                   _Kpi(tr('Annulations'), '${stats.cancelledCount}', Icons.cancel_outlined),
                 ]),
                 if (_days > 1) ...[
@@ -330,6 +350,124 @@ class _Kpi extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Extraction du tableau de bord en Excel ou en PDF, sur la période affichée
+/// ou une autre période choisie (366 jours au plus).
+class _ExportDialog extends StatefulWidget {
+  const _ExportDialog({required this.restaurant, required this.from, required this.to});
+  final RestaurantDoc restaurant;
+  final String from;
+  final String to;
+
+  @override
+  State<_ExportDialog> createState() => _ExportDialogState();
+}
+
+class _ExportDialogState extends State<_ExportDialog> {
+  late String _from = widget.from;
+  late String _to = widget.to;
+  String? _busy; // format en cours
+  String? _error;
+
+  static String _key(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: now,
+      initialDateRange: DateTimeRange(start: DateTime.parse(_from), end: DateTime.parse(_to)),
+    );
+    if (range == null) return;
+    if (range.end.difference(range.start).inDays > 365) {
+      setState(() => _error = tr('Période trop longue (366 jours au maximum).'));
+      return;
+    }
+    setState(() {
+      _from = _key(range.start);
+      _to = _key(range.end);
+      _error = null;
+    });
+  }
+
+  Future<void> _export(String format) async {
+    setState(() {
+      _busy = format;
+      _error = null;
+    });
+    try {
+      final r = await Api.instance.exportDashboard(
+        companyId: widget.restaurant.reference.parent.parent!.id,
+        restaurantId: widget.restaurant.id,
+        from: _from,
+        to: _to,
+        format: format,
+      );
+      if (!mounted) return;
+      await saveFile(context, base64Decode('${r['base64']}'), '${r['fileName']}', '${r['mimeType']}');
+      if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      setState(() => _error = e.toString());
+    } catch (e) {
+      setState(() => _error = tr('Erreur inattendue : {0}', [e]));
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('Extraire le tableau de bord')),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${widget.restaurant.data()?['name'] ?? ''}',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: Text(tr('Période : du {0} au {1}', [_from, _to]))),
+              TextButton.icon(
+                onPressed: _busy == null ? _pickRange : null,
+                icon: const Icon(Icons.date_range),
+                label: Text(tr('Changer')),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(tr('Synthèse, chiffre d\'affaires par jour, moyens de paiement, canaux, produits vendus et sessions de caisse.'),
+                style: Theme.of(context).textTheme.bodySmall),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy == null ? () => Navigator.of(context).pop() : null,
+          child: Text(tr('Fermer')),
+        ),
+        for (final (format, text, icon) in [
+          ('xlsx', tr('Excel'), Icons.table_chart),
+          ('pdf', tr('PDF'), Icons.picture_as_pdf),
+        ])
+          FilledButton.icon(
+            onPressed: _busy == null ? () => _export(format) : null,
+            icon: _busy == format
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(icon),
+            label: Text(text),
+          ),
+      ],
     );
   }
 }

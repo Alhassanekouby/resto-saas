@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
@@ -54,6 +56,19 @@ class _ProductDialogState extends State<_ProductDialog> {
       text: _initial['price'] != null ? '${_initial['price']}' : '');
   late final _promo = TextEditingController(
       text: _initial['promoPrice'] != null ? '${_initial['promoPrice']}' : '');
+  late final _promoLabel = TextEditingController(text: _initial['promoLabel'] as String?);
+  late String? _promoFrom = _initial['promoFrom'] as String?;
+  late String? _promoUntil = _initial['promoUntil'] as String?;
+
+  /// Référence du produit, connue dès l'ouverture (même pour un nouveau
+  /// produit) : la photo est rangée sous cet identifiant.
+  late final DocumentReference<Map<String, dynamic>> _ref =
+      widget.existing?.reference ?? widget.restaurant.reference.collection('products').doc();
+  late String? _imageUrl = _initial['imageUrl'] as String?;
+  late String? _imagePath = _initial['imagePath'] as String?;
+  bool _uploading = false;
+  String? _photoError;
+
   late final _prep = TextEditingController(
       text: _initial['prepMinutes'] != null ? '${_initial['prepMinutes']}' : '');
 
@@ -88,6 +103,10 @@ class _ProductDialogState extends State<_ProductDialog> {
     if (promo != null && promo >= price) {
       throw ApiException(tr('Le prix promotionnel doit être inférieur au prix normal.'));
     }
+    if (_promoFrom != null && _promoUntil != null && _promoFrom!.compareTo(_promoUntil!) > 0) {
+      throw ApiException(tr('La date de fin de l\'offre doit suivre la date de début.'));
+    }
+    if (_uploading) throw ApiException(tr('Patientez : la photo est en cours d\'envoi.'));
     final prep = _prep.text.trim().isEmpty ? null : int.tryParse(_prep.text.trim());
     if (_prep.text.trim().isNotEmpty && (prep == null || prep < 0 || prep > 240)) {
       throw ApiException(tr('Temps de préparation : entre 0 et 240 minutes.'));
@@ -105,6 +124,11 @@ class _ProductDialogState extends State<_ProductDialog> {
       'categoryId': widget.categoryId,
       'price': price,
       'promoPrice': promo,
+      'promoLabel': promo == null || _promoLabel.text.trim().isEmpty ? null : _promoLabel.text.trim(),
+      'promoFrom': promo == null ? null : _promoFrom,
+      'promoUntil': promo == null ? null : _promoUntil,
+      'imageUrl': _imageUrl,
+      'imagePath': _imagePath,
       'vatRateCode': _vatRateCode,
       'prepMinutes': prep,
       'station': _station,
@@ -123,7 +147,7 @@ class _ProductDialogState extends State<_ProductDialog> {
       await existing.reference.update(data);
       return {'id': existing.id};
     }
-    final ref = widget.restaurant.reference.collection('products').doc();
+    final ref = _ref;
     await ref.set({
       ...data,
       'id': ref.id,
@@ -131,6 +155,178 @@ class _ProductDialogState extends State<_ProductDialog> {
       'createdBy': uid,
     });
     return {'id': ref.id};
+  }
+
+  /// Photo du produit : choisie dans la galerie (ou l'appareil photo sur
+  /// téléphone), réduite à 1200 px et compressée avant l'envoi.
+  Future<void> _pickPhoto() async {
+    setState(() => _photoError = null);
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 80,
+    );
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    final name = file.name.toLowerCase();
+    final contentType = file.mimeType ??
+        (name.endsWith('.png')
+            ? 'image/png'
+            : name.endsWith('.webp')
+                ? 'image/webp'
+                : 'image/jpeg');
+    if (!const ['image/jpeg', 'image/png', 'image/webp'].contains(contentType)) {
+      setState(() => _photoError = tr('Format accepté : JPEG, PNG ou WebP.'));
+      return;
+    }
+    if (bytes.length >= 2 * 1024 * 1024) {
+      setState(() => _photoError = tr('Photo trop lourde (2 Mo maximum).'));
+      return;
+    }
+    setState(() => _uploading = true);
+    try {
+      // Une seule photo par produit : toujours le même fichier, remplacé.
+      final path = 'companies/${widget.session.companyId}/restaurants/${widget.restaurant.id}'
+          '/products/${_ref.id}/photo';
+      final storageRef = FirebaseStorage.instance.ref(path);
+      await storageRef.putData(
+          bytes, SettableMetadata(contentType: contentType, cacheControl: 'public, max-age=86400'));
+      // Le numéro de version force les menus à afficher la nouvelle photo.
+      final url = '${await storageRef.getDownloadURL()}&v=${DateTime.now().millisecondsSinceEpoch}';
+      final previous = _imagePath;
+      setState(() {
+        _imageUrl = url;
+        _imagePath = path;
+      });
+      if (previous != null && previous != path) _deleteQuietly(previous);
+    } catch (e) {
+      setState(() => _photoError = tr('Envoi de la photo impossible : {0}', [e]));
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  void _removePhoto() {
+    final previous = _imagePath;
+    setState(() {
+      _imageUrl = null;
+      _imagePath = null;
+    });
+    if (previous != null) _deleteQuietly(previous);
+  }
+
+  /// Suppression de l'ancienne photo : sans gravité si elle échoue.
+  void _deleteQuietly(String path) {
+    FirebaseStorage.instance.ref(path).delete().catchError((Object _) {});
+  }
+
+  Future<void> _pickDate(bool start) async {
+    final current = start ? _promoFrom : _promoUntil;
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(current ?? '') ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 3),
+    );
+    if (picked == null) return;
+    final value = '${picked.year}-${picked.month.toString().padLeft(2, '0')}-'
+        '${picked.day.toString().padLeft(2, '0')}';
+    setState(() {
+      if (start) {
+        _promoFrom = value;
+      } else {
+        _promoUntil = value;
+      }
+    });
+  }
+
+  String _dateLabel(String? day) {
+    if (day == null) return tr('Sans limite');
+    final parts = day.split('-');
+    return parts.length == 3 ? '${parts[2]}/${parts[1]}/${parts[0]}' : day;
+  }
+
+  Widget _photoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(tr('Photo du produit'), style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 6),
+        FramedCard(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _uploading
+                  ? const SizedBox(height: 160, child: Center(child: CircularProgressIndicator()))
+                  : ProductPhoto(url: _imageUrl, height: 160),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton.tonalIcon(
+                  onPressed: _uploading ? null : _pickPhoto,
+                  icon: const Icon(Icons.add_a_photo),
+                  label: Text(_imageUrl == null ? tr('Ajouter une photo') : tr('Changer la photo')),
+                ),
+                if (_imageUrl != null)
+                  TextButton.icon(
+                    onPressed: _uploading ? null : _removePhoto,
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(tr('Retirer la photo')),
+                  ),
+              ]),
+              if (_photoError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(_photoError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                ),
+              Text(tr('JPEG, PNG ou WebP, 2 Mo maximum. Visible sur les bornes et le menu QR code.'),
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _promoSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          controller: _promoLabel,
+          maxLength: 40,
+          decoration: InputDecoration(
+            labelText: tr('Libellé de l\'offre (facultatif)'),
+            hintText: tr('ex. Offre de la semaine'),
+          ),
+        ),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text(tr('Période de l\'offre :')),
+          OutlinedButton.icon(
+            onPressed: () => _pickDate(true),
+            icon: const Icon(Icons.event),
+            label: Text(tr('Du {0}', [_dateLabel(_promoFrom)])),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => _pickDate(false),
+            icon: const Icon(Icons.event),
+            label: Text(tr('Au {0}', [_dateLabel(_promoUntil)])),
+          ),
+          if (_promoFrom != null || _promoUntil != null)
+            TextButton(
+              onPressed: () => setState(() {
+                _promoFrom = null;
+                _promoUntil = null;
+              }),
+              child: Text(tr('Sans limite de dates')),
+            ),
+        ]),
+        Text(tr('Sans prix promo, l\'offre n\'est pas affichée.'),
+            style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
   }
 
   @override
@@ -141,6 +337,8 @@ class _ProductDialogState extends State<_ProductDialog> {
       submitLabel: tr('Enregistrer'),
       onSubmit: _save,
       fieldsBuilder: (_) => [
+        _photoSection(),
+        const SizedBox(height: 8),
         requiredField(_name, tr('Nom du produit'), minLength: 1),
         TextFormField(
           controller: _description,
@@ -166,6 +364,7 @@ class _ProductDialogState extends State<_ProductDialog> {
             ),
           ),
         ]),
+        _promoSection(),
         Row(children: [
           Expanded(
             child: DropdownButtonFormField<String>(

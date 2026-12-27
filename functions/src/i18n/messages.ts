@@ -432,5 +432,215 @@ export const MESSAGES: Record<string, { en: string; es: string; pt: string }> = 
     "en": "A receipt can only be issued for a fully paid order.",
     "es": "Solo se puede emitir un ticket para un pedido totalmente pagado.",
     "pt": "Só pode ser emitido um recibo para um pedido totalmente pago."
+  },
+  "Ce compte a été supprimé.": {
+    "en": "This account has been deleted.",
+    "es": "Esta cuenta ha sido eliminada.",
+    "pt": "Esta conta foi eliminada."
+  },
+  "Ce compte est déjà suspendu.": {
+    "en": "This account is already suspended.",
+    "es": "Esta cuenta ya está suspendida.",
+    "pt": "Esta conta já está suspensa."
+  },
+  "Ce compte est déjà actif.": {
+    "en": "This account is already active.",
+    "es": "Esta cuenta ya está activa.",
+    "pt": "Esta conta já está ativa."
+  },
+  "Cet abonnement est déjà résilié.": {
+    "en": "This subscription is already cancelled.",
+    "es": "Esta suscripción ya está rescindida.",
+    "pt": "Esta assinatura já está rescindida."
+  },
+  "Le nom saisi ne correspond pas au nom commercial de l'entreprise.": {
+    "en": "The name entered does not match the company's trade name.",
+    "es": "El nombre introducido no coincide con el nombre comercial de la empresa.",
+    "pt": "O nome introduzido não corresponde ao nome comercial da empresa."
+  },
+  "Seuls la direction et le gérant de l'établissement voient le tableau de bord.": {
+    "en": "Only management and the restaurant manager can see the dashboard.",
+    "es": "Solo la dirección y el gerente del establecimiento ven el panel de control.",
+    "pt": "Só a direção e o gerente do estabelecimento veem o painel de controlo."
+  },
+  "Période trop longue (366 jours au maximum).": {
+    "en": "Period too long (366 days maximum).",
+    "es": "Periodo demasiado largo (366 días como máximo).",
+    "pt": "Período demasiado longo (366 dias no máximo)."
+  },
+  "La date de fin doit suivre la date de début.": {
+    "en": "The end date must come after the start date.",
+    "es": "La fecha de fin debe ser posterior a la de inicio.",
+    "pt": "A data de fim deve ser posterior à data de início."
+  },
+  "Motif obligatoire (3 caractères minimum)": {
+    "en": "Reason required (3 characters minimum)",
+    "es": "Motivo obligatorio (3 caracteres como mínimo)",
+    "pt": "Motivo obrigatório (3 caracteres no mínimo)"
+  },
+  "Date invalide (AAAA-MM-JJ)": {
+    "en": "Invalid date (YYYY-MM-DD)",
+    "es": "Fecha no válida (AAAA-MM-DD)",
+    "pt": "Data inválida (AAAA-MM-DD)"
+  },
+  "Créez un compte ou connectez-vous pour accéder à cet espace.": {
+    "en": "Create an account or sign in to access this area.",
+    "es": "Cree una cuenta o inicie sesión para acceder a este espacio.",
+    "pt": "Crie uma conta ou inicie sessão para aceder a este espaço."
+  },
+  "Cet établissement n'accepte pas de comptes clients pour le moment.": {
+    "en": "This restaurant does not accept customer accounts at the moment.",
+    "es": "Este establecimiento no acepta cuentas de cliente por el momento.",
+    "pt": "Este estabelecimento não aceita contas de cliente de momento."
+  },
+  "Le parrainage n'est pas proposé par cet établissement.": {
+    "en": "This restaurant does not offer referrals.",
+    "es": "Este establecimiento no ofrece apadrinamiento.",
+    "pt": "Este estabelecimento não oferece apadrinhamento."
+  },
+  "Code de parrainage inconnu.": {
+    "en": "Unknown referral code.",
+    "es": "Código de apadrinamiento desconocido.",
+    "pt": "Código de apadrinhamento desconhecido."
+  },
+  "Vous ne pouvez pas utiliser votre propre code.": {
+    "en": "You cannot use your own code.",
+    "es": "No puede usar su propio código.",
+    "pt": "Não pode usar o seu próprio código."
+  },
+  "Ce code de parrainage n'est plus actif.": {
+    "en": "This referral code is no longer active.",
+    "es": "Este código de apadrinamiento ya no está activo.",
+    "pt": "Este código de apadrinhamento já não está ativo."
+  },
+  "Complétez votre profil client pour utiliser un code promo.": {
+    "en": "Complete your customer profile to use a promo code.",
+    "es": "Complete su perfil de cliente para usar un código promocional.",
+    "pt": "Complete o seu perfil de cliente para usar um código promocional."
+  },
+  "Les avantages de votre compte client sont suspendus.": {
+    "en": "Your customer account benefits are suspended.",
+    "es": "Las ventajas de su cuenta de cliente están suspendidas.",
+    "pt": "As vantagens da sua conta de cliente estão suspensas."
+  },
+  "Connectez-vous à votre compte client pour utiliser un code promo.": {
+    "en": "Sign in to your customer account to use a promo code.",
+    "es": "Inicie sesión en su cuenta de cliente para usar un código promocional.",
+    "pt": "Inicie sessão na sua conta de cliente para usar um código promocional."
+  },
+  "Code promo inconnu.": {
+    "en": "Unknown promo code.",
+    "es": "Código promocional desconocido.",
+    "pt": "Código promocional desconhecido."
+  },
+  "Ce code promo n'est plus actif.": {
+    "en": "This promo code is no longer active.",
+    "es": "Este código promocional ya no está activo.",
+    "pt": "Este código promocional já não está ativo."
+  },
+  "Ce code promo est réservé à un autre client.": {
+    "en": "This promo code is reserved for another customer.",
+    "es": "Este código promocional está reservado a otro cliente.",
+    "pt": "Este código promocional está reservado a outro cliente."
+  },
+  "Ce code promo n'est pas encore valable.": {
+    "en": "This promo code is not valid yet.",
+    "es": "Este código promocional todavía no es válido.",
+    "pt": "Este código promocional ainda não é válido."
+  },
+  "Ce code promo a expiré.": {
+    "en": "This promo code has expired.",
+    "es": "Este código promocional ha caducado.",
+    "pt": "Este código promocional expirou."
+  },
+  "Ce code promo a atteint son nombre maximal d'utilisations.": {
+    "en": "This promo code has reached its maximum number of uses.",
+    "es": "Este código promocional ha alcanzado su número máximo de usos.",
+    "pt": "Este código promocional atingiu o número máximo de utilizações."
+  },
+  "Vous avez déjà utilisé ce code promo.": {
+    "en": "You have already used this promo code.",
+    "es": "Ya ha usado este código promocional.",
+    "pt": "Já utilizou este código promocional."
+  },
+  "Commande minimum pour ce code : {0}.": {
+    "en": "Minimum order for this code: {0}.",
+    "es": "Pedido mínimo para este código: {0}.",
+    "pt": "Pedido mínimo para este código: {0}."
+  },
+  "Ce code promo ne donne aucune réduction sur cette commande.": {
+    "en": "This promo code gives no discount on this order.",
+    "es": "Este código promocional no da ningún descuento en este pedido.",
+    "pt": "Este código promocional não dá desconto neste pedido."
+  },
+  "Coupon introuvable.": {
+    "en": "Coupon not found.",
+    "es": "Cupón no encontrado.",
+    "pt": "Cupão não encontrado."
+  },
+  "Le code d'un coupon ne se modifie pas.": {
+    "en": "A coupon's code cannot be changed.",
+    "es": "El código de un cupón no se puede modificar.",
+    "pt": "O código de um cupão não pode ser alterado."
+  },
+  "Ce coupon a déjà servi : son type et sa valeur ne changent plus.": {
+    "en": "This coupon has already been used: its type and value can no longer change.",
+    "es": "Este cupón ya se ha usado: su tipo y valor ya no cambian.",
+    "pt": "Este cupão já foi usado: o tipo e o valor já não mudam."
+  },
+  "Client introuvable.": {
+    "en": "Customer not found.",
+    "es": "Cliente no encontrado.",
+    "pt": "Cliente não encontrado."
+  },
+  "Ce code existe déjà. Choisissez-en un autre.": {
+    "en": "This code already exists. Choose another one.",
+    "es": "Este código ya existe. Elija otro.",
+    "pt": "Este código já existe. Escolha outro."
+  },
+  "Réessayez dans un instant.": {
+    "en": "Try again in a moment.",
+    "es": "Vuelva a intentarlo en un momento.",
+    "pt": "Tente novamente dentro de instantes."
+  },
+  "Seuls l'administrateur et le propriétaire gèrent les coupons et les clients.": {
+    "en": "Only the administrator and the owner manage coupons and customers.",
+    "es": "Solo el administrador y el propietario gestionan los cupones y los clientes.",
+    "pt": "Só o administrador e o proprietário gerem os cupões e os clientes."
+  },
+  "Code invalide (3 à 24 lettres, chiffres ou tirets)": {
+    "en": "Invalid code (3 to 24 letters, digits or hyphens)",
+    "es": "Código no válido (de 3 a 24 letras, cifras o guiones)",
+    "pt": "Código inválido (3 a 24 letras, algarismos ou hífenes)"
+  },
+  "Code promo invalide": {
+    "en": "Invalid promo code",
+    "es": "Código promocional no válido",
+    "pt": "Código promocional inválido"
+  },
+  "Pourcentage entre 1 et 100": {
+    "en": "Percentage between 1 and 100",
+    "es": "Porcentaje entre 1 y 100",
+    "pt": "Percentagem entre 1 e 100"
+  },
+  "Nom trop court": {
+    "en": "Name too short",
+    "es": "Nombre demasiado corto",
+    "pt": "Nome demasiado curto"
+  },
+  "Pourboire invalide.": {
+    "en": "Invalid tip.",
+    "es": "Propina no válida.",
+    "pt": "Gorjeta inválida."
+  },
+  "Pourboire trop élevé (maximum : {0}).": {
+    "en": "Tip too high (maximum: {0}).",
+    "es": "Propina demasiado alta (máximo: {0}).",
+    "pt": "Gorjeta demasiado elevada (máximo: {0})."
+  },
+  "Réservé au super administrateur de la plateforme.": {
+    "en": "Reserved for the platform super administrator.",
+    "es": "Reservado al superadministrador de la plataforma.",
+    "pt": "Reservado ao superadministrador da plataforma."
   }
 };

@@ -3,16 +3,18 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
-import 'package:web/web.dart' as web;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api.dart';
 import '../services/firebase_config.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
+import '../widgets/restaurant_info_dialog.dart';
 import 'cashier_page.dart';
 import 'dashboard_page.dart';
 import 'floor_page.dart';
 import 'kitchen_page.dart';
+import 'loyalty_pages.dart';
 import 'menu_page.dart';
 import 'waiter_page.dart';
 
@@ -65,6 +67,17 @@ class CompanyHomePage extends StatelessWidget {
           Tab(icon: const Icon(Icons.insights), text: tr('Tableau de bord')),
           DashboardTab(session: session, company: _company),
         ),
+      // Fidélité : clients du menu QR code, coupons, parrainage.
+      if (session.canEditCatalog) ...[
+        (
+          Tab(icon: const Icon(Icons.people_alt), text: tr('Clients')),
+          CustomersTab(session: session, company: _company),
+        ),
+        (
+          Tab(icon: const Icon(Icons.local_offer), text: tr('Coupons')),
+          CouponsTab(session: session, company: _company),
+        ),
+      ],
     ];
 
     return DefaultTabController(
@@ -129,12 +142,22 @@ class _RestaurantsTab extends StatelessWidget {
                   leading: const Icon(Icons.restaurant),
                   title: Text('${d.data()['name']}'),
                   subtitle: Text(
-                      '${d.data()['code']} · ${d.data()['address']} · ${d.data()['timezone']} · ${d.data()['currency']}'),
-                  trailing: IconButton(
-                    tooltip: tr('Liens du menu client (QR code)'),
-                    icon: const Icon(Icons.qr_code_2),
-                    onPressed: () => _showClientLinks(context, d.id),
-                  ),
+                      '${d.data()['code']} · ${d.data()['address']}${d.data()['city'] != null ? ', ${d.data()['city']}' : ''} · ${d.data()['timezone']} · ${d.data()['currency']}'),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: tr('Fiche de l\'établissement'),
+                      icon: const Icon(Icons.edit_location_alt),
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => RestaurantInfoDialog(restaurant: d),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: tr('Liens du menu client (QR code)'),
+                      icon: const Icon(Icons.qr_code_2),
+                      onPressed: () => _showClientLinks(context, d.id),
+                    ),
+                  ]),
                 ),
             ],
           );
@@ -188,7 +211,7 @@ class _RestaurantsTab extends StatelessWidget {
                       IconButton(
                         tooltip: tr('Ouvrir dans un nouvel onglet'),
                         icon: const Icon(Icons.open_in_new),
-                        onPressed: () => web.window.open(url, '_blank'),
+                        onPressed: () => launchUrl(Uri.parse(url), webOnlyWindowName: '_blank'),
                       ),
                     ],
                   ),
@@ -209,6 +232,7 @@ class _RestaurantsTab extends StatelessWidget {
     final name = TextEditingController();
     final code = TextEditingController();
     final address = TextEditingController();
+    final city = TextEditingController();
     final phone = TextEditingController();
     final email = TextEditingController();
     final cuisine = TextEditingController();
@@ -223,6 +247,7 @@ class _RestaurantsTab extends StatelessWidget {
           requiredField(name, tr('Nom du restaurant')),
           requiredField(code, tr('Code établissement'), hint: tr('ex. DKR-01')),
           requiredField(address, tr('Adresse'), minLength: 5),
+          requiredField(city, tr('Ville'), minLength: 2),
           requiredField(phone, tr('Téléphone'), minLength: 6,
               keyboardType: TextInputType.phone),
           requiredField(email, tr('E-mail (facultatif)'),
@@ -244,6 +269,7 @@ class _RestaurantsTab extends StatelessWidget {
           'name': name.text,
           'code': code.text,
           'address': address.text,
+          'city': city.text.trim(),
           'phone': phone.text,
           if (email.text.trim().isNotEmpty) 'email': email.text,
           if (cuisine.text.trim().isNotEmpty) 'cuisineType': cuisine.text,

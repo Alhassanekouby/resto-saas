@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { parseInput } from '../lib/callable';
+import { parseInput, callableOptions } from '../lib/callable';
 import { createOrderSchema } from '../domain/schemas';
 import { priceOrder, businessDate, OrderError, ProductDoc, VatRate } from '../domain/orders';
 import { planKitchenTasks } from '../domain/kitchen';
@@ -9,6 +9,8 @@ import { boardStatusFor } from '../domain/board';
 import { orderCreatedDelta } from '../domain/stats';
 import { addDailyStats } from '../lib/stats';
 import { localized } from '../i18n/translate';
+import { findCoupon } from '../lib/coupons';
+import { applyDiscount, evaluateCoupon, hasCustomerAccount, CouponError, DiscountedTotals } from '../domain/loyalty';
 
 /** Rôles autorisés à saisir une commande pour un client (C4). */
 const STAFF_ORDER_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashier'];
@@ -18,7 +20,7 @@ const STAFF_ORDER_ROLES = ['company_admin', 'owner', 'manager', 'server', 'cashi
  * Un seul moteur pour tous les canaux : recalcul complet côté serveur,
  * numéro attribué par compteur transactionnel, protection contre les doublons.
  */
-export const createOrder = onCall(localized(async (request) => {
+export const createOrder = onCall(callableOptions, localized(async (request) => {
   if (!request.auth) {
     // Les clients sont connectés de façon anonyme par l'application.
     throw new HttpsError('unauthenticated', 'Session expirée, rechargez la page.');
@@ -68,15 +70,54 @@ export const createOrder = onCall(localized(async (request) => {
         if (s.exists) products.set(s.id, { id: s.id, ...(s.data() as Omit<ProductDoc, 'id'>) });
       }
 
-      const priced = priceOrder(input.items, products, restaurant.get('vatRates') as VatRate[]);
-      if (input.expectedTotal !== undefined && input.expectedTotal !== priced.total) {
+      // Promotions : valables selon le jour d'activité de l'établissement.
+      const timezone = String(restaurant.get('timezone') ?? 'UTC');
+      const day = businessDate(new Date(), timezone);
+      const priced = priceOrder(input.items, products, restaurant.get('vatRates') as VatRate[], day);
+
+      // Fidélité : code promo, réservé aux clients connectés avec un compte.
+      let totals: DiscountedTotals = {
+        subtotal: priced.total, discountAmount: 0, total: priced.total,
+        vatTotal: priced.vatTotal, vatBreakdown: priced.vatBreakdown,
+      };
+      let applied: { couponRef: FirebaseFirestore.DocumentReference; customerRef: FirebaseFirestore.DocumentReference;
+        discount: Record<string, unknown> } | null = null;
+      if (input.couponCode) {
+        if (input.channel === 'waiter' || !hasCustomerAccount(token)) {
+          throw new HttpsError('failed-precondition', 'Connectez-vous à votre compte client pour utiliser un code promo.');
+        }
+        const companyRef = restaurantRef.parent.parent!;
+        const customerRef = companyRef.collection('customers').doc(uid);
+        const customer = await tx.get(customerRef);
+        if (!customer.exists) {
+          throw new HttpsError('failed-precondition', 'Complétez votre profil client pour utiliser un code promo.');
+        }
+        if (customer.get('status') !== 'active') {
+          throw new HttpsError('permission-denied', 'Les avantages de votre compte client sont suspendus.');
+        }
+        const { ref: couponRef, coupon } = await findCoupon(tx, companyRef, input.couponCode);
+        const amount = evaluateCoupon(coupon, {
+          uid, today: day, subtotal: priced.total,
+          customerUses: Number((customer.get('couponUses') ?? {})[coupon.id] ?? 0),
+          currency: String(restaurant.get('currency')),
+        });
+        totals = applyDiscount(priced, amount);
+        applied = {
+          couponRef,
+          customerRef,
+          discount: {
+            couponId: coupon.id, code: coupon.code, label: coupon.label ?? null,
+            type: coupon.type, value: coupon.value, amount: totals.discountAmount,
+          },
+        };
+      }
+
+      if (input.expectedTotal !== undefined && input.expectedTotal !== totals.total) {
         throw new HttpsError('failed-precondition',
-          'Les prix du menu ont changé. Vérifiez votre panier.', { total: priced.total });
+          'Les prix du menu ont changé. Vérifiez votre panier.', { total: totals.total });
       }
 
       // Numéro de commande : compteur par établissement et par jour.
-      const timezone = String(restaurant.get('timezone') ?? 'UTC');
-      const day = businessDate(new Date(), timezone);
       const counterRef = restaurantRef.collection('counters').doc(`orders-${day}`);
       const counter = await tx.get(counterRef);
       const number = (counter.exists ? Number(counter.get('value')) : 0) + 1;
@@ -102,6 +143,12 @@ export const createOrder = onCall(localized(async (request) => {
         customerName: input.customerName || null,
         note: input.note || null,
         ...priced,
+        // Après réduction éventuelle : total à payer et TVA recalculée.
+        subtotal: totals.subtotal,
+        total: totals.total,
+        vatTotal: totals.vatTotal,
+        vatBreakdown: totals.vatBreakdown,
+        discount: applied?.discount ?? null,
         currency: String(restaurant.get('currency')),
         status: 'new',
         paymentStatus: 'unpaid',
@@ -119,6 +166,13 @@ export const createOrder = onCall(localized(async (request) => {
       const kitchenStations = [...plan.keys()];
 
       tx.set(counterRef, { value: number, day, updatedAt: FieldValue.serverTimestamp() });
+      if (applied) {
+        const couponId = String(applied.discount.couponId);
+        tx.update(applied.couponRef, { usedCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
+        tx.update(applied.customerRef, {
+          [`couponUses.${couponId}`]: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
       addDailyStats(tx, restaurantRef, day, orderCreatedDelta(input.channel, input.orderType));
       tx.set(orderRef, { ...order, tableId: table?.id ?? null, kitchenStations });
       // P1 — Écran public : uniquement le numéro et l'état, ni nom ni montant.
@@ -162,7 +216,7 @@ export const createOrder = onCall(localized(async (request) => {
       return summary(orderRef.id, order);
     });
   } catch (err) {
-    if (err instanceof OrderError) {
+    if (err instanceof OrderError || err instanceof CouponError) {
       throw new HttpsError('failed-precondition', err.message);
     }
     throw err;

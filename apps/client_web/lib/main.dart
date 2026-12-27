@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
@@ -12,6 +13,13 @@ import 'firebase_config.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: FirebaseConfig.options);
+
+  // Sécurité : App Check (reCAPTCHA v3) prouve que les commandes viennent bien
+  // de ce site, et non d'un robot. Clé : --dart-define=RECAPTCHA_SITE_KEY=…
+  const recaptchaKey = String.fromEnvironment('RECAPTCHA_SITE_KEY');
+  if (!FirebaseConfig.useEmulators && recaptchaKey.isNotEmpty) {
+    await FirebaseAppCheck.instance.activate(providerWeb: ReCaptchaV3Provider(recaptchaKey));
+  }
 
   if (FirebaseConfig.useEmulators) {
     await FirebaseAuth.instance.useAuthEmulator('127.0.0.1', 9099);

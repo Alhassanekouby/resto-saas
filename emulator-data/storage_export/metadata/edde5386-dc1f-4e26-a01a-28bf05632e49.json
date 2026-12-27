@@ -1,0 +1,20 @@
+{
+  "name": "companies/9WXWJZIZWAwJyQ0e9Oq6/restaurants/ySZYNDUSe0OhVytpVblv/products/i72vb13l4LE3i7bP64T9/photo",
+  "bucket": "demo-resto-saas.appspot.com",
+  "metageneration": 1,
+  "generation": 1798353651708,
+  "contentType": "image/png",
+  "storageClass": "STANDARD",
+  "contentDisposition": "inline",
+  "cacheControl": "public, max-age=86400",
+  "downloadTokens": [
+    "5352614f-bf87-461f-ba9a-b2ec92ffc135"
+  ],
+  "etag": "JdGcd2lATVVpMn7cdCC1IZdljZ8",
+  "customMetadata": {},
+  "timeCreated": "2026-12-27T06:40:51.714Z",
+  "updated": "2026-12-27T06:40:51.714Z",
+  "size": 223881,
+  "md5Hash": "Xa0ha7i245Obw8NWvRxcgA==",
+  "crc32c": "2955587997"
+}

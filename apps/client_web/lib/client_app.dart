@@ -2,7 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
+import 'account_pages.dart';
 import 'display_page.dart';
+import 'galaxy_page.dart';
 import 'kiosk_page.dart';
 
 /// Application client ouverte par le QR code de la table :
@@ -23,10 +25,9 @@ class ClientApp extends StatelessWidget {
       child: MaterialApp(
       title: tr('Commander'),
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B6E4F)),
-        useMaterial3: true,
-      ),
+      // Thème commun : fond vert et bleu, aperçus encadrés de jaune.
+      theme: restoTheme(),
+      builder: (context, child) => RestoBackground(child: child ?? const SizedBox.shrink()),
       home: _home(),
       ),
     );
@@ -36,16 +37,12 @@ class ClientApp extends StatelessWidget {
     final companyId = params['c'];
     final restaurantId = params['r'];
     if (companyId == null || restaurantId == null) {
-      return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              tr('Scannez le QR code posé sur votre table pour voir le menu.'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
+      // Sans établissement : la galaxie partenaire si la plateforme l'a activée.
+      return StreamBuilder<bool>(
+        stream: galaxyEnabled(),
+        builder: (context, s) => s.data == true
+            ? const GalaxyPage(standalone: true)
+            : _scanMessage(),
       );
     }
     final restaurantRef = FirebaseFirestore.instance
@@ -67,6 +64,18 @@ class ClientApp extends StatelessWidget {
   }
 }
 
+Widget _scanMessage() => Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            tr('Scannez le QR code posé sur votre table pour voir le menu.'),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+
 class ClientOrderingPage extends StatefulWidget {
   const ClientOrderingPage({super.key, required this.restaurantRef, this.tableLabel});
   final DocumentReference<Map<String, dynamic>> restaurantRef;
@@ -78,6 +87,7 @@ class ClientOrderingPage extends StatefulWidget {
 
 class _ClientOrderingPageState extends State<ClientOrderingPage> {
   String? _orderId;
+  final Stream<bool> _galaxy = galaxyEnabled();
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +97,36 @@ class _ClientOrderingPageState extends State<ClientOrderingPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Align(alignment: Alignment.centerRight, child: LanguageButton()),
+            Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              // Galaxie partenaire : tous les restaurants de la plateforme.
+              StreamBuilder<bool>(
+                stream: _galaxy,
+                builder: (context, g) => g.data == true
+                    ? TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => GalaxyPage(
+                            currentCompanyId: widget.restaurantRef.parent.parent!.id,
+                            currentRestaurantId: widget.restaurantRef.id,
+                          ),
+                        )),
+                        icon: const Icon(Icons.travel_explore),
+                        label: Text(tr('Restaurants partenaires')),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              // Compte client : connexion, coupons, parrainage, historique.
+              TextButton.icon(
+                onPressed: () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => CustomerAccountPage(restaurantRef: widget.restaurantRef),
+                  ));
+                  if (mounted) setState(() {});
+                },
+                icon: Icon(hasCustomerAccount ? Icons.account_circle : Icons.person_outline),
+                label: Text(hasCustomerAccount ? tr('Mon compte') : tr('Se connecter')),
+              ),
+              const LanguageButton(),
+            ]),
             Expanded(
               child: orderId != null
                   ? OrderStatusView(
@@ -100,6 +139,14 @@ class _ClientOrderingPageState extends State<ClientOrderingPage> {
                       orderType: widget.tableLabel == null ? 'takeaway' : 'dine_in',
                       tableLabel: widget.tableLabel,
                       onOrderPlaced: (result) => setState(() => _orderId = result.orderId),
+                      // Codes promo réservés aux clients connectés avec un compte.
+                      coupons: CouponSupport(
+                        hasAccount: () => hasCustomerAccount,
+                        onSignIn: () async {
+                          await openCustomerSignIn(context, widget.restaurantRef.parent.parent!.id);
+                          if (mounted) setState(() {});
+                        },
+                      ),
                     ),
             ),
           ],

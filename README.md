@@ -174,3 +174,107 @@ une imprimante de tickets Bluetooth est prévue ensuite.
 
 Configurations : `lib/firebase_options_dev.dart` et `lib/firebase_options_prod.dart` (générées par
 `flutterfire configure --out=…`). Toujours construire puis déployer vers le MÊME projet.
+
+## Photos, offres et sécurité
+
+- **Photo des produits** : UNE seule photo par produit ou article (fichier
+  `companies/{c}/restaurants/{r}/products/{p}/photo`, remplacé à chaque envoi), réduite à
+  1200 px, 2 Mo maximum, JPEG/PNG/WebP. Visible uniquement sur le menu (cartes produits et
+  bandeau des offres, borne et QR code). Écriture réservée aux responsables (storage.rules).
+- **Commandes** : aucune limite de nombre de commandes.
+- **Offres promotionnelles** : prix promo + libellé + période (du/au). Le serveur applique
+  le prix promo uniquement pendant la période (jour d'activité du pays) ; bandeau
+  « Offres du moment » sur la borne et le menu QR code.
+- **Sécurité** :
+  - HTTPS obligatoire (HSTS), en-têtes anti-clickjacking, anti-sniffing, Permissions-Policy ;
+    politique CSP en mode « rapport » (à durcir après vérification).
+  - Données chiffrées en transit (TLS) et au repos (AES-256, géré par Google).
+  - Règles Firestore et Storage : accès par rôle et par établissement, liens de photos contrôlés.
+  - App Check (reCAPTCHA v3, Play Integrity) : clé passée par `--dart-define=RECAPTCHA_SITE_KEY=…`,
+    contrôle côté serveur activé par `ENFORCE_APP_CHECK=true` dans `functions/.env.<projet>`.
+
+## Super administrateur : cycle de vie des comptes clients
+
+Menu « ⋮ » sur chaque entreprise (motif obligatoire, gardé dans le journal d'audit) :
+
+| Action | Effet | Réversible |
+|---|---|---|
+| Suspendre | personnel déconnecté et bloqué, menus QR code et bornes « fermés » | oui (Réactiver) |
+| Résilier l'abonnement | abonnement « Résilié », accès coupé comme une suspension | oui (Réactiver → abonnement actif) |
+| Supprimer le compte | comptes du personnel, données personnelles et photos effacés ; nom commercial à retaper | **non** |
+
+Les pièces comptables (commandes, paiements, tickets, statistiques, sessions de caisse, journal
+d'audit) ne sont jamais effacées : conservation légale de 10 ans (droit comptable OHADA).
+Un compte supprimé libère son identifiant fiscal.
+
+## Tableau de bord : extraction Excel et PDF
+
+Bouton « Extraire (Excel, PDF) » : période affichée ou période au choix (366 jours au plus).
+Le fichier est produit par la Cloud Function `exportDashboard` (exceljs, pdfkit), dans la langue
+de l'utilisateur : synthèse, chiffre d'affaires par jour (avec total), moyens de paiement, canaux,
+produits vendus, sessions de caisse. Réservé à la direction et au gérant de l'établissement.
+Dépendances : `npm --prefix functions install exceljs pdfkit@0.15.2` et
+`npm --prefix functions install -D @types/pdfkit`.
+
+## Comptes clients, coupons et parrainage
+
+**Appli client (menu QR code et vente à emporter)** : bouton « Se connecter » / « Mon compte ».
+- Connexion par **e-mail + mot de passe**, **téléphone (code SMS)** ou **Google** ; la commande
+  **sans compte** reste possible (session anonyme). Créer un compte par e-mail garde les commandes
+  déjà passées sur l'appareil.
+- Un compte vaut pour **l'entreprise** (tous ses établissements).
+- **Mon compte** : profil, code de parrainage à partager, coupons disponibles, historique des
+  30 dernières commandes, déconnexion, suppression du compte (les commandes restent pour la
+  comptabilité, sans nom ni coordonnées).
+- **Code promo** dans le panier (client connecté) : réduction calculée par le serveur, TVA
+  recalculée, réduction affichée sur le suivi de commande, la caisse et le ticket.
+- Les bornes, l'écran public et la prise de commande par un serveur restent sans compte.
+
+**Back-office**, onglets *Clients* et *Coupons* (lecture : direction et gérants ; actions :
+administrateur et propriétaire) :
+- Clients : recherche, commandes payées, montant dépensé, parrain ; offrir un coupon ;
+  suspendre / rétablir les avantages (motif dans le journal d'audit).
+- Coupons : pourcentage (avec plafond) ou montant fixe ; code public (ex. RAMADAN10) ou réservé
+  à un client ; commande minimum, période, nombre d'utilisations total et par client ; activation.
+- Parrainage : coupon de bienvenue pour le filleul à l'inscription, coupon pour le parrain quand la
+  1re commande du filleul est payée (montant minimum et durée de validité réglables).
+
+**Serveur** : fonctions `saveCustomerProfile`, `customerAccount`, `deleteCustomerAccount`,
+`previewCoupon`, `saveCoupon`, `setCustomerStatus`, `saveLoyaltySettings`, déclencheur
+`onOrderUpdated` (coupon rendu si la commande est annulée sans paiement, statistiques client et
+récompense du parrain au paiement). Index : `firestore.indexes.json` (historique des commandes).
+
+**Console Firebase, à faire sur chaque projet** : Authentication → Sign-in method → activer
+*Email/Password*, *Phone* et *Google* ; Authentication → Settings → Authorized domains → ajouter
+le domaine du menu (`saas-resto-<env>-menu.web.app`). Chaque SMS est facturé par Google : définir
+une région SMS autorisée (Authentication → Settings → SMS region policy) limitée aux pays servis.
+
+## Addition et pourboire
+
+- **Émettre l'addition** (caisse, et onglet des commandes pour le serveur) : relevé à présenter au
+  client avant le paiement — détail, réduction, TVA, déjà payé, reste à payer et suggestions de
+  pourboire (5, 10, 15 % par défaut). Imprimable ; mention « n'est pas un ticket de caisse ».
+  Chaque émission est numérotée et tracée (`issueBill`).
+- **Pourboire à l'encaissement** (espèces ou mobile money) : boutons rapides ou montant libre,
+  plafonné au montant de l'addition. Il est **hors chiffre d'affaires et hors TVA** : suivi à part
+  sur la commande, le ticket (« dont pourboire », « Total payé »), la clôture de caisse (les
+  pourboires en espèces sont attendus dans le tiroir), le tableau de bord et les extractions.
+  En mobile money, le client est débité de l'addition + du pourboire.
+- Réglage par établissement (onglet Établissements → fiche) : activer ou non le pourboire et
+  choisir jusqu'à 4 pourcentages.
+
+## Galaxie partenaire
+
+- **Super administrateur → onglet « Galaxie partenaire »** : interrupteur d'activation, annuaire de
+  tous les restaurants (adresse, ville, pays, téléphone, GPS), filtre par ville, lien vers le menu
+  en ligne, inclusion / retrait d'une entreprise.
+- **Clients** : bouton « Restaurants partenaires » dans le menu en ligne, et page d'accueil de
+  l'appli client (lien sans établissement) : recherche, **filtre par ville**, itinéraire (Google
+  Maps), appel, **commande en ligne** dans n'importe quel restaurant de la galaxie.
+- Données publiques : `marketplace/{entreprise}_{établissement}`, tenues à jour par les
+  déclencheurs `onRestaurantWritten` et `onCompanyUpdated` ; visibles seulement quand
+  `platform/settings.marketplaceEnabled` est vrai, l'entreprise active et incluse, l'établissement
+  ouvert. Rien de sensible n'y figure (ni chiffres, ni comptes).
+- **Fiche de l'établissement** (onglet Établissements, icône ✎) : adresse, **ville**, téléphone,
+  **position GPS** (copiée depuis Google Maps) — à renseigner pour apparaître dans le filtre et
+  sur la carte.

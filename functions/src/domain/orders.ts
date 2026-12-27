@@ -25,6 +25,9 @@ export interface ProductDoc {
   name: string;
   price: number;
   promoPrice?: number | null;
+  /** Offre promotionnelle : premier et dernier jour (AAAA-MM-JJ), facultatifs. */
+  promoFrom?: string | null;
+  promoUntil?: string | null;
   vatRateCode: string;
   available: boolean;
   status: string;
@@ -81,10 +84,23 @@ export function vatIncluded(amountTtc: number, basisPoints: number): number {
   return Math.round((amountTtc * basisPoints) / (10000 + basisPoints));
 }
 
+/**
+ * Prix unitaire appliqué : le prix promotionnel s'il est valable ce jour-là
+ * (jour d'activité de l'établissement), sinon le prix normal.
+ */
+export function effectivePrice(product: Pick<ProductDoc, 'price' | 'promoPrice' | 'promoFrom' | 'promoUntil'>, today: string): number {
+  const promo = product.promoPrice;
+  if (promo === null || promo === undefined || promo < 0 || promo >= product.price) return product.price;
+  if (product.promoFrom && today < product.promoFrom) return product.price;
+  if (product.promoUntil && today > product.promoUntil) return product.price;
+  return promo;
+}
+
 export function priceOrder(
   items: OrderItemInput[],
   products: Map<string, ProductDoc>,
   vatRates: VatRate[],
+  today = '0000-00-00',
 ): PricedOrder {
   if (items.length === 0) {
     throw new OrderError('La commande est vide.');
@@ -104,7 +120,7 @@ export function priceOrder(
     }
 
     const options = resolveOptions(product, item.selections);
-    const basePrice = product.promoPrice ?? product.price;
+    const basePrice = effectivePrice(product, today);
     const unitPrice = basePrice + options.reduce((sum, o) => sum + o.price, 0);
     const lineTotal = unitPrice * item.quantity;
 

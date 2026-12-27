@@ -42,6 +42,7 @@ dependencies:
   resto_core:
     path: ../../packages/core
   web: ^1.1.2
+  firebase_app_check: ^0.5.3
 
 dev_dependencies:
   flutter_test:

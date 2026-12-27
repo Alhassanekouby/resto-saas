@@ -2,10 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'cart.dart';
+import 'countries.dart';
 import 'i18n.dart';
 import 'catalog.dart';
 import 'money.dart';
 import 'offline.dart';
+import 'theme.dart';
 import 'order_api.dart';
 
 /// Écran de commande partagé : menu, personnalisation, panier, envoi.
@@ -21,6 +23,7 @@ class OrderingView extends StatefulWidget {
     required this.onOrderPlaced,
     this.offlineQueue,
     this.onQueued,
+    this.coupons,
   });
 
   final DocumentReference<Map<String, dynamic>> restaurantRef;
@@ -35,6 +38,9 @@ class OrderingView extends StatefulWidget {
   final OrderQueue? offlineQueue;
   final void Function(PendingOrder order)? onQueued;
 
+  /// Codes promo (menu QR code et vente à emporter, client connecté).
+  final CouponSupport? coupons;
+
   @override
   State<OrderingView> createState() => _OrderingViewState();
 }
@@ -44,6 +50,20 @@ class _OrderingViewState extends State<OrderingView> {
   final _customerName = TextEditingController();
   String? _categoryId;
   bool _sending = false;
+
+  // Code promo appliqué au panier (recalculé quand le panier change).
+  final _couponField = TextEditingController();
+  CouponQuote? _coupon;
+  String? _couponError;
+  bool _couponBusy = false;
+  int _couponCartTotal = 0;
+  // Le panier s'affiche aussi dans une feuille du bas : elle écoute ce compteur.
+  final _couponTick = ValueNotifier<int>(0);
+
+  void _couponSetState(VoidCallback fn) {
+    setState(fn);
+    _couponTick.value++;
+  }
 
   // Créés une seule fois : sinon chaque setState relancerait les lectures.
   late final Future<DocumentSnapshot<Map<String, dynamic>>> _restaurant =
@@ -60,9 +80,140 @@ class _OrderingViewState extends State<OrderingView> {
       .snapshots();
 
   @override
+  void initState() {
+    super.initState();
+    _cart.addListener(_onCartChanged);
+  }
+
+  /// Le panier change : la réduction est recalculée par le serveur.
+  void _onCartChanged() {
+    final coupon = _coupon;
+    if (coupon == null || _couponBusy || _cart.total == _couponCartTotal) return;
+    if (_cart.isEmpty) {
+      _removeCoupon();
+      return;
+    }
+    _applyCoupon(coupon.code);
+  }
+
+  void _removeCoupon() {
+    if (!mounted) return;
+    _couponSetState(() {
+      _coupon = null;
+      _couponError = null;
+      _couponField.clear();
+    });
+  }
+
+  Future<void> _applyCoupon(String code) async {
+    if (code.trim().isEmpty || _cart.isEmpty) return;
+    _couponSetState(() {
+      _couponBusy = true;
+      _couponError = null;
+    });
+    final total = _cart.total;
+    try {
+      final quote = await previewCoupon(
+        companyId: widget.restaurantRef.parent.parent!.id,
+        restaurantId: widget.restaurantRef.id,
+        cart: _cart,
+        code: code,
+      );
+      if (!mounted) return;
+      _couponSetState(() {
+        _coupon = quote;
+        _couponCartTotal = total;
+      });
+    } on OrderException catch (e) {
+      if (!mounted) return;
+      _couponSetState(() {
+        _coupon = null;
+        _couponError = e.message;
+      });
+    } finally {
+      if (mounted) _couponSetState(() => _couponBusy = false);
+    }
+    // Le panier a encore changé pendant le calcul : on recommence.
+    if (mounted && _coupon != null && _cart.total != _couponCartTotal) _onCartChanged();
+  }
+
+  Widget _couponBox(String currency) {
+    final support = widget.coupons!;
+    final coupon = _coupon;
+    if (!support.hasAccount()) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: OutlinedButton.icon(
+          onPressed: () async {
+            await support.onSignIn();
+            if (mounted) _couponSetState(() {});
+          },
+          icon: const Icon(Icons.local_offer_outlined),
+          label: Text(tr('Un code promo ? Connectez-vous')),
+        ),
+      );
+    }
+    if (coupon != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: FramedCard(
+          borderWidth: 3,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.local_offer, color: RestoColors.promo),
+            title: Text(tr('Code {0} : -{1}', [coupon.code, formatMoney(coupon.discount, currency)])),
+            subtitle: coupon.label == null ? null : Text(couponLabel(coupon.label!)),
+            trailing: IconButton(
+              tooltip: tr('Retirer le code promo'),
+              icon: const Icon(Icons.close),
+              onPressed: _removeCoupon,
+            ),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _couponField,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+              labelText: tr('Code promo'),
+              errorText: _couponError,
+              errorMaxLines: 3,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: _applyCoupon,
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton.tonal(
+          onPressed: _couponBusy || _cart.isEmpty ? null : () => _applyCoupon(_couponField.text),
+          child: _couponBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(tr('Appliquer')),
+        ),
+      ]),
+    );
+  }
+
+  /// Total à payer, après réduction éventuelle.
+  int get _payable {
+    final coupon = _coupon;
+    if (coupon == null || _couponBusy || _cart.total != _couponCartTotal) return _cart.total;
+    return _cart.total - coupon.discount;
+  }
+
+  @override
   void dispose() {
+    _cart.removeListener(_onCartChanged);
     _cart.dispose();
     _customerName.dispose();
+    _couponField.dispose();
+    _couponTick.dispose();
     super.dispose();
   }
 
@@ -77,6 +228,7 @@ class _OrderingViewState extends State<OrderingView> {
       orderType: widget.orderType,
       tableLabel: widget.tableLabel,
       customerName: _customerName.text.trim(),
+      coupon: _coupon,
     );
     final queue = widget.offlineQueue;
     try {
@@ -87,6 +239,7 @@ class _OrderingViewState extends State<OrderingView> {
       final result = await sendOrderPayload(payload);
       _cart.clear();
       _customerName.clear();
+      _removeCoupon();
       widget.onOrderPlaced(result);
     } on OrderException catch (e) {
       if (queue != null && e.isNetworkError) {
@@ -164,8 +317,10 @@ class _OrderingViewState extends State<OrderingView> {
                 final categories = [...catSnap.data!.docs]..sort((a, b) =>
                     ((a.data()['position'] as num?) ?? 0)
                         .compareTo((b.data()['position'] as num?) ?? 0));
+                // Les offres suivent le jour d'activité du pays de l'établissement.
+                final today = businessDayKey(DateTime.now().toUtc(), countryOfRestaurant(restaurant));
                 final products = [
-                  for (final p in prodSnap.data!.docs) MenuProduct.fromMap(p.id, p.data()),
+                  for (final p in prodSnap.data!.docs) MenuProduct.fromMap(p.id, p.data(), today: today),
                 ]..sort((a, b) => a.name.compareTo(b.name));
 
                 return _layout(context, restaurant, currency, categories, products);
@@ -221,14 +376,39 @@ class _OrderingViewState extends State<OrderingView> {
           ),
         ),
         Expanded(
-          child: visible.isEmpty
-              ? Center(child: Text(tr('Aucun produit dans cette catégorie.')))
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
-                  children: [
-                    for (final p in visible) _productCard(context, p, currency),
-                  ],
-                ),
+          child: LayoutBuilder(builder: (context, constraints) {
+            // Grille d'aperçus encadrés : 1 colonne sur téléphone, plus sur grand écran.
+            final columns = (constraints.maxWidth / 300).floor().clamp(1, 4);
+            final promos = products.where((p) => p.promoActive && p.available).toList();
+            return CustomScrollView(
+              slivers: [
+                if (promos.isNotEmpty)
+                  SliverToBoxAdapter(child: _promoStrip(context, promos, currency)),
+                if (visible.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: Text(tr('Aucun produit dans cette catégorie.'))),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                    sliver: SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                        // Hauteur qui suit la taille du texte choisie par l'utilisateur.
+                        mainAxisExtent: 300 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6).toDouble(),
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) => _productCard(context, visible[i], currency),
+                        childCount: visible.length,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }),
         ),
       ],
     );
@@ -267,7 +447,7 @@ class _OrderingViewState extends State<OrderingView> {
                       ),
                     ),
                     child: Text(
-                        tr('Voir le panier ({0}) · {1}', [_cart.itemCount, formatMoney(_cart.total, currency)])),
+                        tr('Voir le panier ({0}) · {1}', [_cart.itemCount, formatMoney(_payable, currency)])),
                   ),
           ),
         ),
@@ -275,53 +455,146 @@ class _OrderingViewState extends State<OrderingView> {
     );
   }
 
+  Future<void> _open(BuildContext context, MenuProduct p, String currency) async {
+    final line = await showDialog<CartLine>(
+      context: context,
+      builder: (_) => _ProductOptionsDialog(product: p, currency: currency),
+    );
+    if (line != null) _cart.add(line);
+  }
+
+  /// Bandeau « Offres du moment » : les produits en promotion aujourd'hui.
+  Widget _promoStrip(BuildContext context, List<MenuProduct> promos, String currency) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(children: [
+            const Icon(Icons.local_offer, color: RestoColors.promo),
+            const SizedBox(width: 8),
+            Text(tr('Offres du moment'),
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          ]),
+        ),
+        SizedBox(
+          height: 128 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5).toDouble(),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            itemCount: promos.length,
+            separatorBuilder: (context, index) => const SizedBox(width: 12),
+            itemBuilder: (context, i) {
+              final p = promos[i];
+              return SizedBox(
+                width: 300,
+                child: FramedCard(
+                  borderWidth: 5,
+                  padding: const EdgeInsets.all(8),
+                  semanticLabel: tr('Offre : {0}, {1} au lieu de {2}',
+                      [p.name, formatMoney(p.effectivePrice, currency), formatMoney(p.price, currency)]),
+                  onTap: () => _open(context, p, currency),
+                  child: Row(children: [
+                    SizedBox(width: 96, child: ProductPhoto(url: p.imageUrl, height: 96)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          PromoBadge(label: p.promoLabel?.isNotEmpty == true
+                              ? p.promoLabel!
+                              : discountLabel(p.price, p.effectivePrice)),
+                          const SizedBox(height: 4),
+                          Text(p.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                          Text(formatMoney(p.effectivePrice, currency),
+                              style: theme.textTheme.titleMedium?.copyWith(color: RestoColors.promo)),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  /// Aperçu encadré d'un produit : photo, nom, description, allergènes, prix.
   Widget _productCard(BuildContext context, MenuProduct p, String currency) {
     final theme = Theme.of(context);
-    return Card(
-      child: ListTile(
-        enabled: p.available,
-        title: Text(p.name),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Opacity(
+      opacity: p.available ? 1 : 0.6,
+      child: FramedCard(
+        padding: const EdgeInsets.all(10),
+        semanticLabel: '${p.name}, ${formatMoney(p.effectivePrice, currency)}',
+        onTap: p.available ? () => _open(context, p, currency) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (p.description.isNotEmpty) Text(p.description),
+            Stack(children: [
+              ProductPhoto(url: p.imageUrl, height: 130, semanticLabel: p.name),
+              if (p.promoActive)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: PromoBadge(label: p.promoLabel?.isNotEmpty == true
+                      ? p.promoLabel!
+                      : discountLabel(p.price, p.effectivePrice)),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            Text(p.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold, color: RestoColors.ink)),
+            if (p.description.isNotEmpty)
+              Text(p.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: RestoColors.ink)),
             if (p.allergens.isNotEmpty)
               Text(
                 tr('Allergènes : {0}', [p.allergens.map((a) => allergenLabels[a] ?? a).join(', ')]),
-                style: theme.textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: RestoColors.yellowDark),
               ),
-            if (!p.available)
-              Text(tr('Indisponible pour le moment'),
-                  style: TextStyle(color: theme.colorScheme.error)),
+            const Spacer(),
+            Row(children: [
+              Text(formatMoney(p.effectivePrice, currency),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: p.promoActive ? RestoColors.promo : RestoColors.ink)),
+              const SizedBox(width: 8),
+              if (p.promoActive)
+                Text(formatMoney(p.price, currency),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                        decoration: TextDecoration.lineThrough, color: Colors.black54)),
+              const Spacer(),
+              if (p.available)
+                const Icon(Icons.add_circle, color: RestoColors.green, size: 32)
+              else
+                Text(tr('Indisponible pour le moment'),
+                    style: TextStyle(color: theme.colorScheme.error)),
+            ]),
           ],
         ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(formatMoney(p.effectivePrice, currency),
-                style: theme.textTheme.titleMedium),
-            if (p.promoPrice != null)
-              Text(formatMoney(p.price, currency),
-                  style: const TextStyle(decoration: TextDecoration.lineThrough)),
-          ],
-        ),
-        onTap: p.available
-            ? () async {
-                final line = await showDialog<CartLine>(
-                  context: context,
-                  builder: (_) => _ProductOptionsDialog(product: p, currency: currency),
-                );
-                if (line != null) _cart.add(line);
-              }
-            : null,
       ),
     );
   }
 
   Widget _cartPanel(BuildContext context, String currency, {bool closeOnSubmit = false}) {
     return ListenableBuilder(
-      listenable: _cart,
+      listenable: Listenable.merge([_cart, _couponTick]),
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -362,9 +635,10 @@ class _OrderingViewState extends State<OrderingView> {
                     ],
                   ),
           ),
+          if (widget.coupons != null && !_cart.isEmpty) _couponBox(currency),
           if (widget.askCustomerName)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 controller: _customerName,
                 decoration: InputDecoration(
@@ -378,7 +652,7 @@ class _OrderingViewState extends State<OrderingView> {
             child: FilledButton(
               style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16)),
-              onPressed: _cart.isEmpty || _sending
+              onPressed: _cart.isEmpty || _sending || _couponBusy
                   ? null
                   : () async {
                       final navigator = Navigator.of(context);
@@ -390,7 +664,7 @@ class _OrderingViewState extends State<OrderingView> {
               child: _sending
                   ? const SizedBox(
                       height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(tr('Commander · {0}', [formatMoney(_cart.total, currency)])),
+                  : Text(tr('Commander · {0}', [formatMoney(_payable, currency)])),
             ),
           ),
         ],
@@ -471,11 +745,34 @@ class _ProductOptionsDialogState extends State<_ProductOptionsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (p.description.isNotEmpty) Text(p.description),
+              if (p.imageUrl != null && p.imageUrl!.isNotEmpty) ...[
+                ProductPhoto(url: p.imageUrl, height: 220, semanticLabel: p.name),
+                const SizedBox(height: 12),
+              ],
+              if (p.promoActive)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    PromoBadge(label: p.promoLabel?.isNotEmpty == true
+                        ? p.promoLabel!
+                        : discountLabel(p.price, p.effectivePrice)),
+                    const SizedBox(width: 8),
+                    Text(tr('{0} au lieu de {1}', [
+                      formatMoney(p.effectivePrice, widget.currency),
+                      formatMoney(p.price, widget.currency),
+                    ])),
+                  ]),
+                ),
+              if (p.description.isNotEmpty) Text(p.description, style: theme.textTheme.bodyLarge),
+              if (p.allergens.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(tr('⚠ Allergènes : {0}', [p.allergens.map((a) => allergenLabels[a] ?? a).join(', ')]),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: RestoColors.yellowDark)),
+              ],
               for (final g in p.optionGroups) ...[
                 const SizedBox(height: 16),
                 Text(
-                  '${g.name} · ${g.min > 0 ? 'obligatoire' : 'facultatif'}' '${g.max > 1 ? tr(' (jusqu\'à {0})', [g.max]) : ''}',
+                  '${g.name} · ${g.min > 0 ? tr('obligatoire') : tr('facultatif')}' '${g.max > 1 ? tr(' (jusqu\'à {0})', [g.max]) : ''}',
                   style: theme.textTheme.titleSmall,
                 ),
                 for (final o in g.options)

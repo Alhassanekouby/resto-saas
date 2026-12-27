@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, enforce } from '../lib/callable';
+import { requireCaller, parseInput, enforce, callableOptions } from '../lib/callable';
 import { updateKitchenTaskSchema } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { nextTaskStatus, orderStatusFromTasks, TaskStatus } from '../domain/kitchen';
@@ -15,7 +15,7 @@ const KITCHEN_ROLES = ['company_admin', 'owner', 'manager', 'cook'] as const;
  * La commande passe « en préparation », puis « prête » quand tous
  * les postes ont terminé.
  */
-export const updateKitchenTask = onCall(localized(async (request) => {
+export const updateKitchenTask = onCall(callableOptions, localized(async (request) => {
   const caller = requireCaller(request);
   const input = parseInput(updateKitchenTaskSchema, request.data);
   enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, KITCHEN_ROLES));

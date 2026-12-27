@@ -4,6 +4,17 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
 
 export { createCompany } from './handlers/createCompany';
+export { manageCompany } from './handlers/manageCompany';
+export { exportDashboard } from './handlers/exportDashboard';
+export {
+  saveCustomerProfile, customerAccount, deleteCustomerAccount, previewCoupon,
+  saveCoupon, setCustomerStatus, saveLoyaltySettings,
+} from './handlers/loyalty';
+export { onOrderUpdated } from './handlers/orderEvents';
+export { issueBill } from './handlers/issueBill';
+export {
+  onRestaurantWritten, onCompanyUpdated, setPlatformSettings, setCompanyMarketplace,
+} from './handlers/marketplace';
 export { createRestaurant } from './handlers/createRestaurant';
 export { inviteEmployee } from './handlers/inviteEmployee';
 export { createOrder } from './handlers/createOrder';

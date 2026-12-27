@@ -11,8 +11,14 @@ export function orderCreatedDelta(channel: string, orderType: string): Delta {
   return { ordersCount: 1, byChannel: { [channel]: 1 }, byOrderType: { [orderType]: 1 } };
 }
 
-export function paymentDelta(method: string, amount: number): Delta {
-  return { revenue: amount, paymentsCount: 1, byMethod: { [method]: amount } };
+export function paymentDelta(method: string, amount: number, tip = 0): Delta {
+  const delta: Delta = { revenue: amount, paymentsCount: 1, byMethod: { [method]: amount } };
+  // Pourboires : suivis à part, hors chiffre d'affaires.
+  if (tip > 0) {
+    delta.tipsTotal = tip;
+    delta.tipsByMethod = { [method]: tip };
+  }
+  return delta;
 }
 
 export function refundDelta(method: string, amount: number): Delta {

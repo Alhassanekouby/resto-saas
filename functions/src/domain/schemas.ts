@@ -38,6 +38,8 @@ export const createRestaurantSchema = z.object({
   name: trimmed(2, 120),
   code,
   address: trimmed(5, 200),
+  /** Ville : filtre de la galaxie partenaire. */
+  city: trimmed(2, 80).optional(),
   phone: trimmed(6, 25),
   email: z.string().trim().toLowerCase().email().optional(),
   cuisineType: trimmed(2, 60).optional(),
@@ -80,6 +82,8 @@ export const createOrderSchema = z.object({
   note: z.string().trim().max(200).optional(),
   /** Clé unique générée par l'application : un double clic ne crée pas deux commandes. */
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Clé de commande invalide'),
+  /** Code promo (client connecté avec un compte). */
+  couponCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,24}$/, 'Code promo invalide').optional(),
   /** Total affiché au client ; s'il diffère du calcul serveur, la commande est refusée. */
   expectedTotal: z.number().int().min(0).optional(),
   items: z
@@ -144,6 +148,8 @@ export const recordCashPaymentSchema = z.object({
   amount,
   /** Somme remise par le client, pour calculer la monnaie. */
   tendered: z.number().int().min(0).max(1_000_000_000_000).optional(),
+  /** Pourboire laissé par le client, en plus de l'addition. */
+  tip: z.number().int().min(0).max(1_000_000_000_000).default(0),
   idempotencyKey,
 });
 
@@ -153,6 +159,8 @@ export const initiateMobilePaymentSchema = z.object({
   amount,
   method: z.enum(['orange_money', 'mtn_momo']),
   phone: z.string().trim().min(8).max(20),
+  /** Pourboire : prélevé en plus du montant de l'addition. */
+  tip: z.number().int().min(0).max(1_000_000_000_000).default(0),
   idempotencyKey,
 });
 
@@ -183,4 +191,108 @@ export const refundPaymentSchema = z.object({
   amount,
   reason,
   idempotencyKey,
+});
+
+// Super administrateur : cycle de vie du compte d'une entreprise.
+export const manageCompanySchema = z.object({
+  companyId: z.string().min(1),
+  action: z.enum(['suspend', 'reactivate', 'cancel', 'delete']),
+  reason: z.string().trim().min(3, 'Motif obligatoire (3 caractères minimum)').max(300),
+  confirmName: z.string().max(200).optional(),
+});
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide (AAAA-MM-JJ)');
+
+// Tableau de bord : extraction Excel ou PDF.
+export const exportDashboardSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  from: day,
+  to: day,
+  format: z.enum(['xlsx', 'pdf']),
+}).refine((d) => d.from <= d.to, { message: 'La date de fin doit suivre la date de début.', path: ['to'] });
+
+// ---------------------------------------------------------------------------
+// Fidélité : comptes clients, coupons, parrainage
+// ---------------------------------------------------------------------------
+const couponCode = z.string().trim().toUpperCase()
+  .regex(/^[A-Z0-9-]{3,24}$/, 'Code invalide (3 à 24 lettres, chiffres ou tirets)');
+const reward = z.object({
+  type: z.enum(['percent', 'fixed']),
+  value: z.number().int().min(1).max(100000000),
+}).refine((r) => r.type !== 'percent' || r.value <= 100, { message: 'Pourcentage entre 1 et 100' });
+
+export const saveCustomerProfileSchema = z.object({
+  companyId: z.string().min(1),
+  displayName: z.string().trim().min(2, 'Nom trop court').max(60),
+  phone: z.string().trim().max(30).optional(),
+  referralCode: couponCode.optional(),
+});
+
+export const companyOnlySchema = z.object({ companyId: z.string().min(1) });
+
+export const previewCouponSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  code: couponCode,
+  items: z.array(z.object({
+    productId: z.string().min(1),
+    quantity: z.number().int().min(1).max(99),
+    selections: z.array(z.object({ group: z.string().max(60), choices: z.array(z.string().max(60)).max(20) }))
+      .max(20).default([]),
+  })).min(1).max(50),
+});
+
+export const saveCouponSchema = z.object({
+  companyId: z.string().min(1),
+  couponId: z.string().min(1).max(64).optional(),
+  code: couponCode.optional(),
+  label: z.string().trim().max(60).optional(),
+  type: z.enum(['percent', 'fixed']),
+  value: z.number().int().min(1).max(100000000),
+  minOrder: z.number().int().min(0).max(100000000).optional(),
+  maxDiscount: z.number().int().min(0).max(100000000).optional(),
+  validFrom: day.optional(),
+  validUntil: day.optional(),
+  usageLimit: z.number().int().min(1).max(1000000).optional(),
+  perCustomerLimit: z.number().int().min(0).max(1000).default(1),
+  customerUid: z.string().min(1).max(128).optional(),
+  active: z.boolean().default(true),
+})
+  .refine((d) => d.type !== 'percent' || d.value <= 100, { message: 'Pourcentage entre 1 et 100', path: ['value'] })
+  .refine((d) => !d.validFrom || !d.validUntil || d.validFrom <= d.validUntil,
+    { message: 'La date de fin doit suivre la date de début.', path: ['validUntil'] });
+
+export const setCustomerStatusSchema = z.object({
+  companyId: z.string().min(1),
+  customerUid: z.string().min(1).max(128),
+  status: z.enum(['active', 'blocked']),
+  reason: z.string().trim().min(3, 'Motif obligatoire (3 caractères minimum)').max(300),
+});
+
+export const saveLoyaltySettingsSchema = z.object({
+  companyId: z.string().min(1),
+  referralEnabled: z.boolean(),
+  refereeReward: reward,
+  referrerReward: reward,
+  rewardMinOrder: z.number().int().min(0).max(100000000).default(0),
+  rewardValidityDays: z.number().int().min(1).max(365).default(60),
+});
+
+// ---------------------------------------------------------------------------
+// Galaxie partenaire (super administrateur) et addition
+// ---------------------------------------------------------------------------
+export const setPlatformSettingsSchema = z.object({
+  marketplaceEnabled: z.boolean(),
+});
+
+export const setCompanyMarketplaceSchema = z.object({
+  companyId: z.string().min(1),
+  listed: z.boolean(),
+});
+
+export const issueBillSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  orderId: z.string().min(1).max(64),
 });

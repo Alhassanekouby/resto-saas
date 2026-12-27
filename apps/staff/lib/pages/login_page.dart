@@ -60,6 +60,8 @@ class _LoginPageState extends State<LoginPage> {
       case 'wrong-password':
       case 'user-not-found':
         return tr('E-mail ou mot de passe incorrect.');
+      case 'user-disabled':
+        return tr('Ce compte est suspendu. Contactez l\'éditeur de la plateforme.');
       case 'too-many-requests':
         return tr('Trop de tentatives. Réessayez dans quelques minutes.');
       case 'network-request-failed':

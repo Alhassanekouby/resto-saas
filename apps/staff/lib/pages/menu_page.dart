@@ -297,7 +297,11 @@ class _ProductsPanel extends StatelessWidget {
 
     return Opacity(
       opacity: inactive ? 0.5 : 1,
-      child: Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: FramedCard(
+        padding: EdgeInsets.zero,
+        borderWidth: 3,
         child: ListTile(
           title: Text('${d['name']}${inactive ? tr(' (inactif)') : ''}'),
           subtitle: Text([
@@ -337,6 +341,7 @@ class _ProductsPanel extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

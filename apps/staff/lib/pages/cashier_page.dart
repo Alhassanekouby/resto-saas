@@ -9,6 +9,8 @@ import '../services/session.dart';
 import '../widgets/accessible_restaurants.dart';
 import '../widgets/form_dialog.dart';
 import 'receipt_page.dart';
+import '../widgets/tip_field.dart';
+import 'bill_page.dart';
 
 /// Libellés des moyens de paiement.
 Map<String, String> get paymentMethodLabels => {
@@ -367,9 +369,29 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     }
   }
 
+  List<num>? get _tipPercents => TipField.percentsOf(widget.restaurant.data());
+
+  int _tipOf(TextEditingController c) => int.tryParse(c.text.trim()) ?? 0;
+
+  Future<void> _bill() async {
+    try {
+      final bill = await Api.instance.issueBill(
+        companyId: widget.restaurant.reference.parent.parent!.id,
+        restaurantId: widget.restaurant.id,
+        orderId: widget.orderRef.id,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BillPage(bill: bill)));
+    } on ApiException catch (e) {
+      _toast(e.toString());
+    }
+  }
+
   Future<void> _cash(int remaining, String currency) async {
     final amount = TextEditingController(text: '$remaining');
     final tendered = TextEditingController();
+    final tip = TextEditingController();
+    final percents = _tipPercents;
     final key = newIdempotencyKey();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -400,17 +422,25 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
             validator: (v) {
               if (v == null || v.trim().isEmpty) return null;
               final t = parseMoney(v);
-              final n = parseMoney(amount.text) ?? 0;
+              final n = (parseMoney(amount.text) ?? 0) + _tipOf(tip);
               if (t == null || t < n) return tr('Inférieure au montant encaissé');
               return null;
             },
           ),
+          if (percents != null)
+            TipField(
+              controller: tip,
+              baseAmount: () => parseMoney(amount.text) ?? 0,
+              currency: currency,
+              percents: percents,
+            ),
         ],
         onSubmit: () => Api.instance.recordCashPayment({
           ..._ids,
           'orderId': widget.orderRef.id,
           'amount': parseMoney(amount.text),
           if (tendered.text.trim().isNotEmpty) 'tendered': parseMoney(tendered.text),
+          if (_tipOf(tip) > 0) 'tip': _tipOf(tip),
           'idempotencyKey': key,
         }),
       ),
@@ -425,6 +455,8 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
   Future<void> _mobile(int remaining, String currency) async {
     final amount = TextEditingController(text: '$remaining');
     final phone = TextEditingController(text: '+224 ');
+    final tip = TextEditingController();
+    final percents = _tipPercents;
     var method = 'orange_money';
     final key = newIdempotencyKey();
     final result = await showDialog<Map<String, dynamic>>(
@@ -462,11 +494,19 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
               return null;
             },
           ),
+          if (percents != null)
+            TipField(
+              controller: tip,
+              baseAmount: () => parseMoney(amount.text) ?? 0,
+              currency: currency,
+              percents: percents,
+            ),
         ],
         onSubmit: () => Api.instance.initiateMobilePayment({
           ..._ids,
           'orderId': widget.orderRef.id,
           'amount': parseMoney(amount.text),
+          if (_tipOf(tip) > 0) 'tip': _tipOf(tip),
           'method': method,
           'phone': phone.text,
           'idempotencyKey': key,
@@ -610,10 +650,16 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                           for (final l in lines)
                             Text('${(l as Map)['quantity']} × ${l['name']}   ' '${m(_int(l['lineTotal']))}'),
                           const Divider(),
+                          if (o['discount'] is Map)
+                            Text(tr('Réduction (code {0}) : -{1}', [
+                              (o['discount'] as Map)['code'],
+                              m(_int((o['discount'] as Map)['amount'])),
+                            ])),
                           Text(tr('Total TTC : {0}  (dont TVA {1})', [m(total), m(_int(o['vatTotal']))]),
                               style: Theme.of(context).textTheme.titleMedium),
                           Text(tr('Encaissé : {0}{1}', [m(paid), refunded > 0 ? tr(' · Remboursé : {0}', [m(refunded)]) : ''])),
                           if (pendingSum > 0) Text(tr('En attente mobile money : {0}', [m(pendingSum)])),
+                          if (_int(o['tipTotal']) > 0) Text(tr('Pourboires : {0}', [m(_int(o['tipTotal']))])),
                           Text(
                             cancelled
                                 ? tr('Commande annulée : {0}', [o['cancelReason'] ?? ''])
@@ -639,6 +685,12 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                       icon: const Icon(Icons.phone_android),
                       label: Text(tr('Mobile money')),
                     ),
+                    if (!cancelled)
+                      OutlinedButton.icon(
+                        onPressed: _bill,
+                        icon: const Icon(Icons.request_quote_outlined),
+                        label: Text(tr('Émettre l\'addition')),
+                      ),
                     if (!cancelled && paid - refunded == 0 && o['status'] != 'served')
                       OutlinedButton.icon(
                         onPressed: _cancel,
@@ -678,6 +730,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
       title: Text('$label · ${formatMoney(amount, currency)}'),
       subtitle: Text([
         statusText,
+        if (_int(d['tip']) > 0) tr('pourboire {0}', [formatMoney(_int(d['tip']), currency)]),
         if (_int(d['change']) > 0) tr('monnaie rendue {0}', [formatMoney(_int(d['change']), currency)]),
         if (d['phoneMasked'] != null) '${d['phoneMasked']}',
       ].join(' · ')),

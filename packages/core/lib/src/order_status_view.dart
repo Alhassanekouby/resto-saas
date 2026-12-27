@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'money.dart';
 import 'i18n.dart';
+import 'theme.dart';
 
 /// Statuts de commande affichés aux clients et au personnel.
 Map<String, String> get orderStatusLabels => {
@@ -76,6 +77,12 @@ class OrderStatusView extends StatelessWidget {
                     trailing: Text(formatMoney((l['lineTotal'] as num).toInt(), currency)),
                   ),
                 const Divider(),
+                if (o['discount'] is Map)
+                  ListTile(
+                    leading: const Icon(Icons.local_offer, color: RestoColors.promo),
+                    title: Text(tr('Réduction (code {0})', [(o['discount'] as Map)['code']])),
+                    trailing: Text('-${formatMoney(((o['discount'] as Map)['amount'] as num).toInt(), currency)}'),
+                  ),
                 ListTile(
                   title: Text(tr('Total TTC')),
                   trailing: Text(formatMoney((o['total'] as num).toInt(), currency),

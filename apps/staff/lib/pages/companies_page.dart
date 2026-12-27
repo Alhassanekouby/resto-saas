@@ -6,6 +6,7 @@ import 'package:resto_core/resto_core.dart';
 import '../services/api.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
+import 'galaxy_admin_page.dart';
 
 /// Écran du super administrateur : liste et création des entreprises (F1).
 class CompaniesPage extends StatelessWidget {
@@ -19,9 +20,15 @@ class CompaniesPage extends StatelessWidget {
         .orderBy('createdAt', descending: true)
         .snapshots();
 
-    return Scaffold(
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
       appBar: AppBar(
-        title: Text(tr('Administration SaaS — Entreprises clientes')),
+        title: Text(tr('Administration SaaS')),
+        bottom: TabBar(tabs: [
+          Tab(icon: const Icon(Icons.business), text: tr('Entreprises clientes')),
+          Tab(icon: const Icon(Icons.travel_explore), text: tr('Galaxie partenaire')),
+        ]),
         actions: [
           const LanguageButton(),
           Center(child: Text(session.user.email ?? '')),
@@ -37,7 +44,8 @@ class CompaniesPage extends StatelessWidget {
         icon: const Icon(Icons.add_business),
         label: Text(tr('Nouvelle entreprise')),
       ),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      body: TabBarView(children: [
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: companies,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -57,18 +65,39 @@ class CompaniesPage extends StatelessWidget {
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final c = docs[i].data();
-              return ListTile(
-                leading: const Icon(Icons.business),
-                title: Text('${c['commercialName'] ?? ''}'),
-                subtitle: Text(
-                    '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? tr('ID fiscal')} ${c['taxId'] ?? ''} · ${countryByCode(c['country'] as String?)?.flag ?? ''} ${countryByCode(c['country'] as String?)?.name ?? c['country'] ?? ''} · ${c['currency'] ?? ''}'),
-                trailing: Chip(
-                    label: Text(subscriptionLabels[c['subscriptionStatus']] ??
-                        '${c['subscriptionStatus'] ?? ''}')),
+              final status = '${c['status'] ?? 'active'}';
+              final country = countryByCode(c['country'] as String?);
+              final reason = c['statusReason'] as String?;
+              return Opacity(
+                opacity: status == 'deleted' ? 0.55 : 1,
+                child: ListTile(
+                  leading: Icon(status == 'active'
+                      ? Icons.business
+                      : status == 'deleted'
+                          ? Icons.delete_forever
+                          : Icons.pause_circle),
+                  title: Text('${c['commercialName'] ?? ''}'),
+                  subtitle: Text([
+                    '${c['legalName'] ?? ''} · ${c['taxIdLabel'] ?? tr('ID fiscal')} ${c['taxId'] ?? ''} · ${country?.flag ?? ''} ${country?.name ?? c['country'] ?? ''} · ${c['currency'] ?? ''}',
+                    if (status != 'active' && reason != null) tr('Motif : {0}', [reason]),
+                  ].join('\n')),
+                  isThreeLine: status != 'active' && reason != null,
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Chip(
+                      label: Text(status == 'deleted'
+                          ? tr('Supprimé')
+                          : subscriptionLabels[c['subscriptionStatus']] ?? '${c['subscriptionStatus'] ?? ''}'),
+                    ),
+                    if (status != 'deleted') _CompanyActions(company: docs[i]),
+                  ]),
+                ),
               );
             },
           );
         },
+      ),
+        const GalaxyAdminTab(),
+      ]),
       ),
     );
   }
@@ -82,6 +111,139 @@ class CompaniesPage extends StatelessWidget {
       await showInvitationLink(
           context, tr('Entreprise créée'), result['invitationLink']);
     }
+  }
+}
+
+/// Actions du super administrateur sur le compte d'une entreprise.
+class _CompanyActions extends StatelessWidget {
+  const _CompanyActions({required this.company});
+  final QueryDocumentSnapshot<Map<String, dynamic>> company;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = company.data();
+    final active = c['status'] == 'active';
+    final cancelled = c['subscriptionStatus'] == 'cancelled';
+    return PopupMenuButton<String>(
+      tooltip: tr('Gérer le compte'),
+      icon: const Icon(Icons.more_vert),
+      onSelected: (action) => _run(context, action),
+      itemBuilder: (_) => [
+        if (active)
+          PopupMenuItem(
+            value: 'suspend',
+            child: ListTile(leading: const Icon(Icons.pause_circle), title: Text(tr('Suspendre le compte'))),
+          ),
+        if (!active)
+          PopupMenuItem(
+            value: 'reactivate',
+            child: ListTile(leading: const Icon(Icons.play_circle), title: Text(tr('Réactiver le compte'))),
+          ),
+        if (!cancelled)
+          PopupMenuItem(
+            value: 'cancel',
+            child: ListTile(leading: const Icon(Icons.event_busy), title: Text(tr('Résilier l\'abonnement'))),
+          ),
+        PopupMenuItem(
+          value: 'delete',
+          child: ListTile(
+            leading: const Icon(Icons.delete_forever, color: Colors.red),
+            title: Text(tr('Supprimer le compte'), style: const TextStyle(color: Colors.red)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _run(BuildContext context, String action) async {
+    final name = '${company.data()['commercialName'] ?? ''}';
+    final done = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _CompanyActionDialog(companyId: company.id, companyName: name, action: action),
+    );
+    if (done != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(switch (action) {
+        'suspend' => tr('Compte « {0} » suspendu.', [name]),
+        'reactivate' => tr('Compte « {0} » réactivé.', [name]),
+        'cancel' => tr('Abonnement de « {0} » résilié.', [name]),
+        _ => tr('Compte « {0} » supprimé.', [name]),
+      })));
+    }
+  }
+}
+
+class _CompanyActionDialog extends StatefulWidget {
+  const _CompanyActionDialog({required this.companyId, required this.companyName, required this.action});
+  final String companyId;
+  final String companyName;
+  final String action;
+
+  @override
+  State<_CompanyActionDialog> createState() => _CompanyActionDialogState();
+}
+
+class _CompanyActionDialogState extends State<_CompanyActionDialog> {
+  final _reason = TextEditingController();
+  final _confirm = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDelete = widget.action == 'delete';
+    final (title, explanation, button) = switch (widget.action) {
+      'suspend' => (
+          tr('Suspendre le compte'),
+          tr('Le personnel de « {0} » est déconnecté et ne peut plus se connecter. Les menus QR code et les bornes affichent « fermé ». Rien n\'est effacé : vous pourrez réactiver le compte.', [widget.companyName]),
+          tr('Suspendre'),
+        ),
+      'reactivate' => (
+          tr('Réactiver le compte'),
+          tr('Le personnel de « {0} » retrouve son accès et les établissements rouvrent au public.', [widget.companyName]),
+          tr('Réactiver'),
+        ),
+      'cancel' => (
+          tr('Résilier l\'abonnement'),
+          tr('L\'abonnement de « {0} » prend fin : l\'accès est coupé comme pour une suspension. Les données sont conservées ; une réactivation repart sur un abonnement actif.', [widget.companyName]),
+          tr('Résilier'),
+        ),
+      _ => (
+          tr('Supprimer le compte'),
+          tr('Action définitive. Les comptes du personnel, leurs données personnelles et les photos de « {0} » sont effacés. Les pièces comptables (commandes, paiements, tickets, statistiques, journal d\'audit) sont conservées 10 ans, comme l\'exige la loi.', [widget.companyName]),
+          tr('Supprimer définitivement'),
+        ),
+    };
+    return FormDialog(
+      title: title,
+      submitLabel: button,
+      fieldsBuilder: (_) => [
+        Text(explanation,
+            style: TextStyle(color: isDelete ? Colors.red.shade800 : null, fontWeight: isDelete ? FontWeight.w600 : null)),
+        const SizedBox(height: 8),
+        requiredField(_reason, tr('Motif (gardé dans le journal d\'audit)'), minLength: 3),
+        if (isDelete)
+          TextFormField(
+            controller: _confirm,
+            decoration: InputDecoration(
+              labelText: tr('Pour confirmer, tapez le nom commercial : {0}', [widget.companyName]),
+            ),
+            validator: (v) => (v ?? '').trim().toLowerCase() == widget.companyName.trim().toLowerCase()
+                ? null
+                : tr('Le nom ne correspond pas.'),
+          ),
+      ],
+      onSubmit: () => Api.instance.manageCompany(
+        companyId: widget.companyId,
+        action: widget.action,
+        reason: _reason.text.trim(),
+        confirmName: isDelete ? _confirm.text.trim() : null,
+      ),
+    );
   }
 }
 

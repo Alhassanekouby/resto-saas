@@ -1,13 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
-import 'package:web/web.dart' as web;
+
+import 'prefs.dart';
 
 /// O1 — File d'attente des commandes prises sans connexion.
-/// Les commandes sont gardées dans le navigateur (localStorage) : elles
-/// survivent à un rechargement de la page. Dès que la connexion revient,
+/// Les commandes sont gardées sur l'appareil (navigateur ou téléphone) :
+/// elles survivent à un rechargement ou à un redémarrage de l'application. Dès que la connexion revient,
 /// elles partent en cuisine, dans l'ordre où elles ont été prises.
 class LocalOrderQueue extends ChangeNotifier implements OrderQueue {
   LocalOrderQueue._();
@@ -32,14 +34,17 @@ class LocalOrderQueue extends ChangeNotifier implements OrderQueue {
 
   void start() {
     _load();
-    _online = web.window.navigator.onLine;
-    // Vérification régulière : simple et fiable sur tous les navigateurs.
-    _timer ??= Timer.periodic(const Duration(seconds: 5), (_) => _tick());
-    _tick();
+    final connectivity = Connectivity();
+    connectivity.checkConnectivity().then(_onConnectivity);
+    connectivity.onConnectivityChanged.listen(_onConnectivity);
+    // Nouvel essai régulier : le réseau peut être présent sans internet.
+    _timer ??= Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_online && pendingCount > 0) flush();
+    });
   }
 
-  void _tick() {
-    final now = web.window.navigator.onLine;
+  void _onConnectivity(List<ConnectivityResult> results) {
+    final now = results.any((r) => r != ConnectivityResult.none);
     if (now != _online) {
       _online = now;
       notifyListeners();
@@ -49,7 +54,7 @@ class LocalOrderQueue extends ChangeNotifier implements OrderQueue {
 
   void _load() {
     try {
-      final raw = web.window.localStorage.getItem(_storageKey);
+      final raw = Prefs.get(_storageKey);
       if (raw == null || raw.isEmpty) return;
       final list = jsonDecode(raw) as List;
       _orders
@@ -62,8 +67,7 @@ class LocalOrderQueue extends ChangeNotifier implements OrderQueue {
   }
 
   void _save() {
-    web.window.localStorage
-        .setItem(_storageKey, jsonEncode([for (final o in _orders) o.toJson()]));
+    Prefs.set(_storageKey, jsonEncode([for (final o in _orders) o.toJson()]));
   }
 
   @override
