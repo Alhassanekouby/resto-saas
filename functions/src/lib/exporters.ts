@@ -60,6 +60,7 @@ export async function reportToXlsx(r: Report, lang: Language): Promise<Buffer> {
     [label(lang, 'refunds'), r.kpis.refundsTotal, true],
     [label(lang, 'cancellations'), r.kpis.cancelledCount, false],
     [label(lang, 'tips'), r.kpis.tipsTotal, true],
+    [label(lang, 'platformFees'), r.kpis.platformFeesTotal, true],
   ];
   for (const [k, v, isMoney] of kpiRows) {
     const row = s.addRow([k, v]);
@@ -233,6 +234,7 @@ export function reportToPdf(r: Report, lang: Language): Promise<Buffer> {
       [label(lang, 'refunds'), mo(r.kpis.refundsTotal)],
       [label(lang, 'cancellations'), String(r.kpis.cancelledCount)],
       [label(lang, 'tips'), mo(r.kpis.tipsTotal)],
+      [label(lang, 'platformFees'), mo(r.kpis.platformFeesTotal)],
     ]);
 
     heading(label(lang, 'byDay'));

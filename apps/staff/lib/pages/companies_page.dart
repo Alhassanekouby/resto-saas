@@ -6,6 +6,8 @@ import 'package:resto_core/resto_core.dart';
 import '../services/api.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
+import 'remittance_tracking_page.dart';
+import 'commission_pages.dart';
 import 'galaxy_admin_page.dart';
 
 /// Écran du super administrateur : liste et création des entreprises (F1).
@@ -21,13 +23,15 @@ class CompaniesPage extends StatelessWidget {
         .snapshots();
 
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: Scaffold(
       appBar: AppBar(
         title: Text(tr('Administration SaaS')),
         bottom: TabBar(tabs: [
           Tab(icon: const Icon(Icons.business), text: tr('Entreprises clientes')),
           Tab(icon: const Icon(Icons.travel_explore), text: tr('Galaxie partenaire')),
+          Tab(icon: const Icon(Icons.account_balance_wallet), text: tr('Commissions')),
+          Tab(icon: const Icon(Icons.fact_check), text: tr('Suivi des versements')),
         ]),
         actions: [
           const LanguageButton(),
@@ -97,6 +101,8 @@ class CompaniesPage extends StatelessWidget {
         },
       ),
         const GalaxyAdminTab(),
+        const CommissionAdminTab(),
+        const RemittanceTrackingTab(),
       ]),
       ),
     );
@@ -145,6 +151,10 @@ class _CompanyActions extends StatelessWidget {
             child: ListTile(leading: const Icon(Icons.event_busy), title: Text(tr('Résilier l\'abonnement'))),
           ),
         PopupMenuItem(
+          value: 'commission',
+          child: ListTile(leading: const Icon(Icons.percent), title: Text(tr('Commission particulière'))),
+        ),
+        PopupMenuItem(
           value: 'delete',
           child: ListTile(
             leading: const Icon(Icons.delete_forever, color: Colors.red),
@@ -156,6 +166,10 @@ class _CompanyActions extends StatelessWidget {
   }
 
   Future<void> _run(BuildContext context, String action) async {
+    if (action == 'commission') {
+      await showDialog<void>(context: context, builder: (_) => CompanyCommissionDialog(company: company));
+      return;
+    }
     final name = '${company.data()['commercialName'] ?? ''}';
     final done = await showDialog<Map<String, dynamic>>(
       context: context,

@@ -20,7 +20,7 @@ describe('Extraction du tableau de bord', () => {
     expect(daysBetween('2026-12-30', '2027-01-02')).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
     expect(report.days.map((d) => d.revenue)).toEqual([13500, 0, 5000]);
     expect(report.kpis).toEqual({ revenue: 18500, ordersCount: 4, averageBasket: 6500, vatCollected: 2822,
-      refundsTotal: 1000, cancelledCount: 1, tipsTotal: 0 });
+      refundsTotal: 1000, cancelledCount: 1, tipsTotal: 0, platformFeesTotal: 0 });
     expect(report.products[0]).toEqual({ name: 'Riz gras', quantity: 3, amount: 15000 });
     expect(report.methods[0]).toEqual({ code: 'cash', amount: 14000 });
     expect(report.cash[0]).toMatchObject({ expectedCash: 29000, difference: -1000 });

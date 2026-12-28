@@ -10,6 +10,7 @@ import { orderCreatedDelta } from '../domain/stats';
 import { addDailyStats } from '../lib/stats';
 import { localized } from '../i18n/translate';
 import { findCoupon } from '../lib/coupons';
+import { commissionFrom, effectiveCommission, commissionAmount, CommissionOverride } from '../domain/commission';
 import { applyDiscount, evaluateCoupon, hasCustomerAccount, CouponError, DiscountedTotals } from '../domain/loyalty';
 
 /** Rôles autorisés à saisir une commande pour un client (C4). */
@@ -119,6 +120,18 @@ export const createOrder = onCall(callableOptions, localized(async (request) => 
 
       // Numéro de commande : compteur par établissement et par jour.
       const counterRef = restaurantRef.collection('counters').doc(`orders-${day}`);
+      // Commission de la plateforme : réglage général et exception éventuelle de l'entreprise.
+      const [platformSnap, companySnap] = await Promise.all([
+        tx.get(db.collection('platform').doc('settings')),
+        tx.get(restaurantRef.parent.parent!),
+      ]);
+      const commission = effectiveCommission(
+        commissionFrom(platformSnap.get('commission')),
+        companySnap.get('commissionOverride') as CommissionOverride | undefined,
+        String(restaurant.get('currency')),
+      );
+      const platformFee = commissionAmount(totals.total, commission);
+
       const counter = await tx.get(counterRef);
       const number = (counter.exists ? Number(counter.get('value')) : 0) + 1;
 
@@ -149,6 +162,11 @@ export const createOrder = onCall(callableOptions, localized(async (request) => 
         vatTotal: totals.vatTotal,
         vatBreakdown: totals.vatBreakdown,
         discount: applied?.discount ?? null,
+        // Frais de service de la plateforme : payés par le client en plus du
+        // total TTC, hors TVA et hors chiffre d'affaires ; dus à l'éditeur.
+        platformFee,
+        platformFeePaid: 0,
+        commission: commission ? { ...commission, amount: platformFee } : null,
         currency: String(restaurant.get('currency')),
         status: 'new',
         paymentStatus: 'unpaid',
@@ -229,6 +247,7 @@ function summary(id: string, o: Record<string, unknown>) {
     number: o.number,
     displayNumber: o.displayNumber,
     total: o.total,
+    platformFee: o.platformFee ?? 0,
     currency: o.currency,
     status: o.status,
   };

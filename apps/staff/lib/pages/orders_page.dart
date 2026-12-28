@@ -149,7 +149,8 @@ class _OrdersState extends State<_Orders> {
     final canCancel = _canCancel(o);
     return ListTile(
       leading: CircleAvatar(child: Text('${o['displayNumber'] ?? ''}')),
-      title: Text('$where · ${formatMoney(_int(o['total']), '${o['currency'] ?? ''}')}'),
+      // Montant à payer par le client : frais de service plateforme inclus.
+      title: Text('$where · ${formatMoney(_int(o['total']) + _int(o['platformFee']), '${o['currency'] ?? ''}')}'),
       subtitle: Text(orderStatusLabels[o['status']] ?? '${o['status']}'),
       trailing: Wrap(spacing: 8, children: [
         // Addition à présenter au client (avec suggestions de pourboire).

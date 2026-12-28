@@ -36,6 +36,7 @@ class OrderStatusView extends StatelessWidget {
         if (o == null) return const Center(child: CircularProgressIndicator());
 
         final currency = '${o['currency'] ?? ''}';
+        final fee = ((o['platformFee'] as num?) ?? 0).toInt();
         final lines = (o['lines'] as List? ?? const []).whereType<Map>().toList();
         final status = '${o['status']}';
 
@@ -86,13 +87,26 @@ class OrderStatusView extends StatelessWidget {
                 ListTile(
                   title: Text(tr('Total TTC')),
                   trailing: Text(formatMoney((o['total'] as num).toInt(), currency),
-                      style: theme.textTheme.titleLarge),
+                      style: fee > 0 ? null : theme.textTheme.titleLarge),
                 ),
                 Text(
                   tr('dont TVA : {0}', [formatMoney((o['vatTotal'] as num? ?? 0).toInt(), currency)]),
                   textAlign: TextAlign.end,
                   style: theme.textTheme.bodySmall,
                 ),
+                // Frais de service de la plateforme : collectés par le restaurant,
+                // inclus dans le montant à payer.
+                if (fee > 0) ...[
+                  ListTile(
+                    title: Text(tr('Frais de service plateforme')),
+                    trailing: Text(formatMoney(fee, currency)),
+                  ),
+                  ListTile(
+                    title: Text(tr('Montant à payer')),
+                    trailing: Text(formatMoney((o['total'] as num).toInt() + fee, currency),
+                        style: theme.textTheme.titleLarge),
+                  ),
+                ],
                 if (onNewOrder != null) ...[
                   const SizedBox(height: 24),
                   OutlinedButton(

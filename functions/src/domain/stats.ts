@@ -11,8 +11,13 @@ export function orderCreatedDelta(channel: string, orderType: string): Delta {
   return { ordersCount: 1, byChannel: { [channel]: 1 }, byOrderType: { [orderType]: 1 } };
 }
 
-export function paymentDelta(method: string, amount: number, tip = 0): Delta {
+export function paymentDelta(method: string, amount: number, tip = 0, fee = 0): Delta {
   const delta: Delta = { revenue: amount, paymentsCount: 1, byMethod: { [method]: amount } };
+  // Commission de la plateforme : due à l'éditeur, jamais dans le CA.
+  if (fee > 0) {
+    delta.platformFeesTotal = fee;
+    delta.platformFeesByMethod = { [method]: fee };
+  }
   // Pourboires : suivis à part, hors chiffre d'affaires.
   if (tip > 0) {
     delta.tipsTotal = tip;

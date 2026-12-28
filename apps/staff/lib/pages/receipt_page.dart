@@ -104,12 +104,16 @@ class ReceiptPage extends StatelessWidget {
                       const Divider(color: Colors.black54),
                       for (final p in (r['payments'] as List? ?? const []))
                         row(paymentMethodLabels[(p as Map)['method']] ?? '${p['method']}',
-                            m(_int(p['amount']) + _int(p['tip']))),
+                            m(_int(p['amount']) + _int(p['tip']) + _int(p['fee']))),
                       // Pourboire : hors total TTC et hors TVA.
-                      if (_int(r['tipTotal']) > 0) ...[
-                        row(tr('dont pourboire'), m(r['tipTotal'])),
+                      if (_int(r['tipTotal']) > 0) row(tr('dont pourboire'), m(r['tipTotal'])),
+                      // Commission de la plateforme : hors TVA, perçue pour le compte de l'éditeur.
+                      if (_int(r['platformFee']) > 0) row(tr('dont frais de service plateforme'), m(r['platformFee'])),
+                      if (_int(r['tipTotal']) > 0 || _int(r['platformFee']) > 0)
                         row(tr('Total payé'), m(r['totalPaid']), bold: true),
-                      ],
+                      if (_int(r['platformFee']) > 0)
+                        Text(tr('Frais de service perçus pour le compte de l\'éditeur de la plateforme.'),
+                            textAlign: TextAlign.center, style: mono?.copyWith(fontSize: 10)),
                       if (_int(r['change']) > 0) row(tr('Monnaie rendue'), m(r['change'])),
                       const SizedBox(height: 12),
                       Text(tr('Merci de votre visite !'), textAlign: TextAlign.center, style: mono),

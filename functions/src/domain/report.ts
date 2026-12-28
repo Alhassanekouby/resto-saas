@@ -42,6 +42,8 @@ export interface Report {
     cancelledCount: number;
     /** Pourboires : hors chiffre d'affaires et hors TVA. */
     tipsTotal: number;
+    /** Commissions de la plateforme perçues : dues à l'éditeur, hors CA. */
+    platformFeesTotal: number;
   };
   days: DayRow[];
   methods: { code: string; amount: number }[];
@@ -76,7 +78,7 @@ export function buildReport(params: {
   for (const s of params.stats) byDate.set(String(s.date), s);
 
   let revenue = 0, ordersCount = 0, paidOrders = 0, paidOrdersTotal = 0;
-  let vatCollected = 0, refundsTotal = 0, cancelledCount = 0, tipsTotal = 0;
+  let vatCollected = 0, refundsTotal = 0, cancelledCount = 0, tipsTotal = 0, platformFeesTotal = 0;
   const methods = new Map<string, number>();
   const channels = new Map<string, number>();
   const products = new Map<string, { name: string; quantity: number; amount: number }>();
@@ -96,6 +98,7 @@ export function buildReport(params: {
     refundsTotal += int(s.refundsTotal);
     cancelledCount += int(s.cancelledCount);
     tipsTotal += int(s.tipsTotal);
+    platformFeesTotal += int(s.platformFeesTotal);
     addMap(methods, s.byMethod);
     addMap(channels, s.byChannel);
     if (s.products && typeof s.products === 'object') {
@@ -149,6 +152,7 @@ export function buildReport(params: {
       refundsTotal,
       cancelledCount,
       tipsTotal,
+      platformFeesTotal,
     },
     days,
     methods: [...methods].map(([code, amount]) => ({ code, amount })).sort((a, b) => b.amount - a.amount),
@@ -185,6 +189,7 @@ const L = {
   vat: ['TVA collectée', 'VAT collected', 'IVA recaudado', 'IVA cobrado'],
   refunds: ['Remboursements', 'Refunds', 'Reembolsos', 'Reembolsos'],
   cancellations: ['Annulations', 'Cancellations', 'Cancelaciones', 'Cancelamentos'],
+  platformFees: ['Commissions plateforme (dues à l\'éditeur)', 'Platform fees (owed to the provider)', 'Comisiones de la plataforma (debidas al editor)', 'Comissões da plataforma (devidas ao editor)'],
   tips: ['Pourboires (hors CA)', 'Tips (not in revenue)', 'Propinas (fuera de facturación)', 'Gorjetas (fora do volume de negócios)'],
   byDay: ['Par jour', 'By day', 'Por día', 'Por dia'],
   date: ['Date', 'Date', 'Fecha', 'Data'],

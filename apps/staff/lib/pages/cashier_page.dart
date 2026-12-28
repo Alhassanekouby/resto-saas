@@ -387,8 +387,36 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
     }
   }
 
-  Future<void> _cash(int remaining, String currency) async {
-    final amount = TextEditingController(text: '$remaining');
+  /// Frais de service plateforme encore à percevoir (avec le paiement qui solde).
+  int _feeDue(Map<String, dynamic> o, List<QueryDocumentSnapshot<Map<String, dynamic>>> payments) {
+    final pending = payments
+        .where((p) => p.data()['status'] == 'pending')
+        .fold<int>(0, (s, p) => s + _int(p.data()['fee']));
+    final due = _int(o['platformFee']) - _int(o['platformFeePaid']) - pending;
+    return due < 0 ? 0 : due;
+  }
+
+  /// Le montant saisi par la caisse INCLUT les frais de service plateforme
+  /// (collectés par le restaurant). Part de la commande envoyée au serveur :
+  /// le reste à payer si le paiement solde tout, sinon le montant saisi (acompte).
+  int _orderPart(TextEditingController amount, int remaining, int feeDue) {
+    final n = parseMoney(amount.text) ?? 0;
+    return n >= remaining + feeDue ? remaining : n;
+  }
+
+  /// Vérifie un montant saisi (frais de service inclus).
+  String? _checkAmount(String? v, int remaining, int feeDue, String currency) {
+    final n = parseMoney(v ?? '');
+    if (n == null || n <= 0) return tr('Montant invalide');
+    if (n > remaining + feeDue) return tr('Supérieur au reste à payer');
+    if (feeDue > 0 && n > remaining && n < remaining + feeDue) {
+      return tr('Pour solder, encaissez {0} (frais de service inclus)', [formatMoney(remaining + feeDue, currency)]);
+    }
+    return null;
+  }
+
+  Future<void> _cash(int remaining, String currency, int feeDue) async {
+    final amount = TextEditingController(text: '${remaining + feeDue}');
     final tendered = TextEditingController();
     final tip = TextEditingController();
     final percents = _tipPercents;
@@ -399,7 +427,9 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         title: tr('Paiement en espèces'),
         submitLabel: tr('Encaisser'),
         fieldsBuilder: (_) => [
-          Text(tr('Reste à payer : {0}', [formatMoney(remaining, currency)])),
+          Text(tr('Reste à payer : {0}', [formatMoney(remaining + feeDue, currency)])),
+          if (feeDue > 0)
+            Text(tr('dont frais de service plateforme : {0}', [formatMoney(feeDue, currency)])),
           const SizedBox(height: 8),
           TextFormField(
             controller: amount,
@@ -407,12 +437,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                 labelText: tr('Montant encaissé ({0})', [currency]),
                 helperText: tr('Moins que le reste = paiement en plusieurs fois')),
             keyboardType: TextInputType.number,
-            validator: (v) {
-              final n = parseMoney(v ?? '');
-              if (n == null || n <= 0) return tr('Montant invalide');
-              if (n > remaining) return tr('Supérieur au reste à payer');
-              return null;
-            },
+            validator: (v) => _checkAmount(v, remaining, feeDue, currency),
           ),
           TextFormField(
             controller: tendered,
@@ -430,7 +455,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
           if (percents != null)
             TipField(
               controller: tip,
-              baseAmount: () => parseMoney(amount.text) ?? 0,
+              baseAmount: () => _orderPart(amount, remaining, feeDue),
               currency: currency,
               percents: percents,
             ),
@@ -438,7 +463,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         onSubmit: () => Api.instance.recordCashPayment({
           ..._ids,
           'orderId': widget.orderRef.id,
-          'amount': parseMoney(amount.text),
+          'amount': _orderPart(amount, remaining, feeDue),
           if (tendered.text.trim().isNotEmpty) 'tendered': parseMoney(tendered.text),
           if (_tipOf(tip) > 0) 'tip': _tipOf(tip),
           'idempotencyKey': key,
@@ -452,8 +477,8 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         : tr('Paiement encaissé.'));
   }
 
-  Future<void> _mobile(int remaining, String currency) async {
-    final amount = TextEditingController(text: '$remaining');
+  Future<void> _mobile(int remaining, String currency, int feeDue) async {
+    final amount = TextEditingController(text: '${remaining + feeDue}');
     final phone = TextEditingController(text: '+224 ');
     final tip = TextEditingController();
     final percents = _tipPercents;
@@ -483,21 +508,19 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                 ? null
                 : tr('Numéro invalide'),
           ),
+          Text(tr('Reste à payer : {0}', [formatMoney(remaining + feeDue, currency)])),
+          if (feeDue > 0)
+            Text(tr('dont frais de service plateforme : {0}', [formatMoney(feeDue, currency)])),
           TextFormField(
             controller: amount,
             decoration: InputDecoration(labelText: tr('Montant ({0})', [currency])),
             keyboardType: TextInputType.number,
-            validator: (v) {
-              final n = parseMoney(v ?? '');
-              if (n == null || n <= 0) return tr('Montant invalide');
-              if (n > remaining) return tr('Supérieur au reste à payer');
-              return null;
-            },
+            validator: (v) => _checkAmount(v, remaining, feeDue, currency),
           ),
           if (percents != null)
             TipField(
               controller: tip,
-              baseAmount: () => parseMoney(amount.text) ?? 0,
+              baseAmount: () => _orderPart(amount, remaining, feeDue),
               currency: currency,
               percents: percents,
             ),
@@ -505,7 +528,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         onSubmit: () => Api.instance.initiateMobilePayment({
           ..._ids,
           'orderId': widget.orderRef.id,
-          'amount': parseMoney(amount.text),
+          'amount': _orderPart(amount, remaining, feeDue),
           if (_tipOf(tip) > 0) 'tip': _tipOf(tip),
           'method': method,
           'phone': phone.text,
@@ -660,10 +683,18 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                           Text(tr('Encaissé : {0}{1}', [m(paid), refunded > 0 ? tr(' · Remboursé : {0}', [m(refunded)]) : ''])),
                           if (pendingSum > 0) Text(tr('En attente mobile money : {0}', [m(pendingSum)])),
                           if (_int(o['tipTotal']) > 0) Text(tr('Pourboires : {0}', [m(_int(o['tipTotal']))])),
+                          if (_int(o['platformFee']) > 0)
+                            Text(tr('Frais de service plateforme : {0} (collectés par le restaurant, à reverser à l\'éditeur){1}', [
+                              m(_int(o['platformFee'])),
+                              _int(o['platformFeePaid']) >= _int(o['platformFee']) ? tr(' · perçus') : '',
+                            ])),
+                          if (_int(o['platformFee']) > 0)
+                            Text(tr('Montant total à payer par le client : {0}', [m(total + _int(o['platformFee']))]),
+                                style: Theme.of(context).textTheme.titleMedium),
                           Text(
                             cancelled
                                 ? tr('Commande annulée : {0}', [o['cancelReason'] ?? ''])
-                                : tr('Reste à payer : {0}', [m(remaining < 0 ? 0 : remaining)]),
+                                : tr('Reste à payer : {0}', [m((remaining < 0 ? 0 : remaining) + _feeDue(o, payments))]),
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: cancelled ? Colors.red : null),
@@ -676,12 +707,12 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                   const SizedBox(height: 12),
                   Wrap(spacing: 12, runSpacing: 12, children: [
                     FilledButton.icon(
-                      onPressed: canPay ? () => _cash(remaining, currency) : null,
+                      onPressed: canPay ? () => _cash(remaining, currency, _feeDue(o, payments)) : null,
                       icon: const Icon(Icons.payments),
                       label: Text(tr('Espèces')),
                     ),
                     FilledButton.tonalIcon(
-                      onPressed: canPay ? () => _mobile(remaining, currency) : null,
+                      onPressed: canPay ? () => _mobile(remaining, currency, _feeDue(o, payments)) : null,
                       icon: const Icon(Icons.phone_android),
                       label: Text(tr('Mobile money')),
                     ),
@@ -731,6 +762,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
       subtitle: Text([
         statusText,
         if (_int(d['tip']) > 0) tr('pourboire {0}', [formatMoney(_int(d['tip']), currency)]),
+        if (_int(d['fee']) > 0) tr('frais plateforme {0}', [formatMoney(_int(d['fee']), currency)]),
         if (_int(d['change']) > 0) tr('monnaie rendue {0}', [formatMoney(_int(d['change']), currency)]),
         if (d['phoneMasked'] != null) '${d['phoneMasked']}',
       ].join(' · ')),

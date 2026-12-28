@@ -642,5 +642,50 @@ export const MESSAGES: Record<string, { en: string; es: string; pt: string }> = 
     "en": "Reserved for the platform super administrator.",
     "es": "Reservado al superadministrador de la plataforma.",
     "pt": "Reservado ao superadministrador da plataforma."
+  },
+  "Aucune commission à réclamer sur cette période.": {
+    "en": "No fees to request for this period.",
+    "es": "No hay comisiones que reclamar en este periodo.",
+    "pt": "Não há comissões a reclamar neste período."
+  },
+  "Demande de reversement introuvable.": {
+    "en": "Remittance request not found.",
+    "es": "Solicitud de reembolso no encontrada.",
+    "pt": "Pedido de reembolso não encontrado."
+  },
+  "Seuls l'administrateur et le propriétaire de l'entreprise déclarent un paiement.": {
+    "en": "Only the company administrator and owner can declare a payment.",
+    "es": "Solo el administrador y el propietario de la empresa declaran un pago.",
+    "pt": "Só o administrador e o proprietário da empresa declaram um pagamento."
+  },
+  "Cette demande n'attend pas de paiement.": {
+    "en": "This request is not awaiting payment.",
+    "es": "Esta solicitud no espera ningún pago.",
+    "pt": "Este pedido não aguarda pagamento."
+  },
+  "Indiquez la référence du paiement (transaction, virement…).": {
+    "en": "Enter the payment reference (transaction, transfer…).",
+    "es": "Indique la referencia del pago (transacción, transferencia…).",
+    "pt": "Indique a referência do pagamento (transação, transferência…)."
+  },
+  "Cette demande est déjà soldée ou annulée.": {
+    "en": "This request is already settled or cancelled.",
+    "es": "Esta solicitud ya está saldada o cancelada.",
+    "pt": "Este pedido já está liquidado ou cancelado."
+  },
+  "Une demande payée ne peut plus être annulée.": {
+    "en": "A paid request can no longer be cancelled.",
+    "es": "Una solicitud pagada ya no se puede cancelar.",
+    "pt": "Um pedido pago já não pode ser cancelado."
+  },
+  "Commission introuvable.": {
+    "en": "Fee not found.",
+    "es": "Comisión no encontrada.",
+    "pt": "Comissão não encontrada."
+  },
+  "Seule une commission pas encore réclamée peut être abandonnée.": {
+    "en": "Only a fee not yet requested can be waived.",
+    "es": "Solo se puede condonar una comisión aún no reclamada.",
+    "pt": "Só uma comissão ainda não reclamada pode ser perdoada."
   }
 };

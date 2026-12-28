@@ -348,12 +348,18 @@ service cloud.firestore {
           allow write: if false;
         }
 
+        // Commissions de la plateforme à reverser (solde depuis le dernier versement).
+        match /commission_balance/{doc} {
+          allow read: if canEditCatalog(companyId, restaurantId);
+          allow write: if false;
+        }
+
         // Autres données opérationnelles (compteurs, caisse...) :
         // lecture par l'équipe de l'établissement ; écriture ouverte
         // module par module dans les sprints suivants.
         match /{collection}/{document=**} {
           allow read: if canAccessRestaurant(companyId, restaurantId)
-            && !(collection in ["payments", "refunds", "cash_sessions", "cash_state", "receipts", "daily_stats"]);
+            && !(collection in ["payments", "refunds", "cash_sessions", "cash_state", "receipts", "daily_stats", "commission_balance"]);
           allow write: if false;
         }
       }
@@ -372,6 +378,24 @@ service cloud.firestore {
         || (resource.data.listed == true
             && get(/databases/$(database)/documents/platform/settings).data.marketplaceEnabled == true);
       allow write: if false; // Cloud Functions uniquement
+    }
+
+    // ---------- Commission de la plateforme ----------
+    // Registre des commissions et demandes de reversement : l'éditeur (super
+    // administrateur) voit tout ; une entreprise ne voit que les siennes
+    // (administrateur et propriétaire). Écritures : Cloud Functions seulement.
+    function canSeeCommissions(companyId) {
+      return isSuperAdmin()
+        || (signedIn() && request.auth.token.companyId == companyId
+            && request.auth.token.role in ['company_admin', 'owner']);
+    }
+    match /commissions/{commissionId} {
+      allow read: if canSeeCommissions(resource.data.companyId);
+      allow write: if false;
+    }
+    match /commission_remittances/{remittanceId} {
+      allow read: if canSeeCommissions(resource.data.companyId);
+      allow write: if false;
     }
 
     // ---------- Tout le reste est fermé ----------

@@ -296,3 +296,67 @@ export const issueBillSchema = z.object({
   restaurantId: z.string().min(1),
   orderId: z.string().min(1).max(64),
 });
+
+// ---------------------------------------------------------------------------
+// Commission de la plateforme (super administrateur)
+// ---------------------------------------------------------------------------
+const money = z.number().int().min(0).max(1_000_000_000);
+export const saveCommissionSettingsSchema = z.object({
+  enabled: z.boolean(),
+  percentBp: z.number().int().min(0).max(5000),
+  fixedByCurrency: z.record(z.string().regex(/^[A-Z]{3}$/), money).default({}),
+  showOnOrders: z.boolean().default(true),
+  schedule: z.object({
+    frequency: z.enum(['manual', 'weekly', 'monthly']),
+    weekday: z.number().int().min(1).max(7).default(1),
+    monthDay: z.number().int().min(1).max(28).default(1),
+    dueDays: z.number().int().min(0).max(90).default(7),
+  }),
+});
+
+export const setCompanyCommissionSchema = z.object({
+  companyId: z.string().min(1),
+  mode: z.enum(['default', 'custom', 'exempt']),
+  percentBp: z.number().int().min(0).max(5000).optional(),
+  fixed: money.optional(),
+});
+
+export const createRemittanceSchema = z.object({
+  companyId: z.string().min(1),
+  /** Commissions perçues jusqu'à ce jour inclus. */
+  upTo: day,
+  dueDays: z.number().int().min(0).max(90).optional(),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const remittanceActionSchema = z.object({
+  remittanceId: z.string().min(1).max(128),
+  method: z.string().trim().max(60).optional(),
+  reference: z.string().trim().max(120).optional(),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const cancelRemittanceSchema = z.object({
+  remittanceId: z.string().min(1).max(128),
+  reason: z.string().trim().min(3, 'Motif obligatoire (3 caractères minimum)').max(300),
+});
+
+export const waiveCommissionSchema = z.object({
+  commissionId: z.string().min(1).max(128),
+  reason: z.string().trim().min(3, 'Motif obligatoire (3 caractères minimum)').max(300),
+});
+
+export const exportCommissionsSchema = z.object({
+  from: day,
+  to: day,
+  companyId: z.string().min(1).optional(),
+  format: z.enum(['xlsx', 'pdf']),
+}).refine((d) => d.from <= d.to, { message: 'La date de fin doit suivre la date de début.', path: ['to'] });
+
+export const remittanceTrackingSchema = z.object({
+  from: day,
+  to: day,
+  companyId: z.string().min(1).optional(),
+  status: z.enum(['all', 'paid', 'pending', 'late', 'cancelled']).default('all'),
+  format: z.enum(['json', 'xlsx', 'pdf']).default('json'),
+}).refine((d) => d.from <= d.to, { message: 'La date de fin doit suivre la date de début.', path: ['to'] });

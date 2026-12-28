@@ -9,6 +9,7 @@ import {
 } from '../domain/schemas';
 import { canActInRestaurant } from '../domain/permissions';
 import { CASH_ROLES } from '../domain/cancellation';
+import { feeForPayment } from '../domain/commission';
 import {
   assertPayableAmount, assertTip, changeDue, remainingDue, normalizePhone, PaymentError, signPayload, verifySignature,
 } from '../domain/payments';
@@ -45,9 +46,12 @@ export const recordCashPayment = onCall(callableOptions, localized(async (reques
       const pendingSum = reads.orderPayments.docs
         .filter((d) => d.get('status') === 'pending')
         .reduce((s, d) => s + Number(d.get('amount')), 0);
-      assertPayableAmount(input.amount, remainingDue(total, paid + pendingSum, refunded));
+      const remaining = remainingDue(total, paid + pendingSum, refunded);
+      assertPayableAmount(input.amount, remaining);
       assertTip(input.tip, total);
-      const change = changeDue(input.amount, input.tendered, input.tip);
+      // Frais de service plateforme : perçus avec le paiement qui solde la commande.
+      const fee = pendingFee(reads.orderPayments.docs, reads.order, input.amount === remaining);
+      const change = changeDue(input.amount + fee, input.tendered, input.tip);
 
       tx.set(paymentRef, {
         id: paymentRef.id,
@@ -58,7 +62,8 @@ export const recordCashPayment = onCall(callableOptions, localized(async (reques
         method: 'cash',
         amount: input.amount,
         tip: input.tip,
-        tendered: input.tendered ?? input.amount + input.tip,
+        fee,
+        tendered: input.tendered ?? input.amount + input.tip + fee,
         change,
         currency: reads.order.get('currency'),
         status: 'succeeded',
@@ -69,13 +74,13 @@ export const recordCashPayment = onCall(callableOptions, localized(async (reques
         confirmedAt: FieldValue.serverTimestamp(),
       });
       const result = applyPaymentToOrder(tx, reads,
-        { id: paymentRef.id, method: 'cash', amount: input.amount, change, tip: input.tip }, caller.uid);
+        { id: paymentRef.id, method: 'cash', amount: input.amount, change, tip: input.tip, fee }, caller.uid);
       writeAudit(tx, {
         companyId: input.companyId, action: 'payment.cash_recorded', actor: caller,
         targetType: 'payment', targetId: paymentRef.id,
-        details: { orderId: input.orderId, amount: input.amount, change, tip: input.tip },
+        details: { orderId: input.orderId, amount: input.amount, change, tip: input.tip, fee },
       });
-      return { paymentId: paymentRef.id, change, ...result };
+      return { paymentId: paymentRef.id, change, fee, ...result };
     });
   } catch (err) {
     return asHttps(err);
@@ -107,7 +112,7 @@ export const initiateMobilePayment = onCall(callableOptions, localized(async (re
   const restaurantRef = restaurantRefOf(input.companyId, input.restaurantId);
   const paymentRef = restaurantRef.collection('payments').doc(input.idempotencyKey);
 
-  let created: { currency: string } | null = null;
+  let created: { currency: string; charged: number } | null = null;
   try {
     created = await db.runTransaction(async (tx) => {
       const existing = await tx.get(paymentRef);
@@ -120,8 +125,10 @@ export const initiateMobilePayment = onCall(callableOptions, localized(async (re
       const pendingSum = reads.orderPayments.docs
         .filter((d) => d.get('status') === 'pending')
         .reduce((s, d) => s + Number(d.get('amount')), 0);
-      assertPayableAmount(input.amount, remainingDue(total, paid + pendingSum, refunded));
+      const remaining = remainingDue(total, paid + pendingSum, refunded);
+      assertPayableAmount(input.amount, remaining);
       assertTip(input.tip, total);
+      const fee = pendingFee(reads.orderPayments.docs, reads.order, input.amount === remaining);
       const currency = String(reads.order.get('currency'));
       tx.set(paymentRef, {
         id: paymentRef.id,
@@ -132,8 +139,9 @@ export const initiateMobilePayment = onCall(callableOptions, localized(async (re
         method: input.method,
         amount: input.amount,
         tip: input.tip,
-        // Somme prélevée sur le compte mobile money : addition + pourboire.
-        chargedAmount: input.amount + input.tip,
+        fee,
+        // Somme prélevée sur le compte mobile money : addition + pourboire + frais de service.
+        chargedAmount: input.amount + input.tip + fee,
         change: 0,
         currency,
         // Seuls les 4 derniers chiffres sont conservés (minimisation des données).
@@ -151,7 +159,7 @@ export const initiateMobilePayment = onCall(callableOptions, localized(async (re
         targetType: 'payment', targetId: paymentRef.id,
         details: { orderId: input.orderId, amount: input.amount, tip: input.tip, method: input.method },
       });
-      return { currency };
+      return { currency, charged: input.amount + input.tip + fee };
     });
   } catch (err) {
     return asHttps(err);
@@ -164,7 +172,7 @@ export const initiateMobilePayment = onCall(callableOptions, localized(async (re
 
   try {
     const res = await provider.initiate({
-      paymentId: paymentRef.id, amount: input.amount + input.tip, currency: created.currency, phone, method: input.method,
+      paymentId: paymentRef.id, amount: created.charged, currency: created.currency, phone, method: input.method,
     });
     await paymentRef.update({ providerRef: res.providerRef, updatedAt: FieldValue.serverTimestamp() });
     return {
@@ -215,11 +223,12 @@ export async function processProviderNotification(rawBody: string, signature: st
     }
     tx.update(paymentRef, { status: 'succeeded', confirmedAt: FieldValue.serverTimestamp() });
     const tip = Number(payment.get('tip') ?? 0);
+    const fee = Number(payment.get('fee') ?? 0);
     const result = applyPaymentToOrder(tx, reads,
-      { id: paymentRef.id, method: String(payment.get('method')), amount: n.amount - tip, tip }, actor.uid);
+      { id: paymentRef.id, method: String(payment.get('method')), amount: n.amount - tip - fee, tip, fee }, actor.uid);
     writeAudit(tx, {
       companyId: n.companyId, action: 'payment.mobile_confirmed', actor, targetType: 'payment', targetId: paymentRef.id,
-      details: { orderId: payment.get('orderId'), amount: n.amount - tip, tip },
+      details: { orderId: payment.get('orderId'), amount: n.amount - tip - fee, tip, fee },
     });
     return { httpStatus: 200, body: { status: 'succeeded', ...result } };
   });
@@ -260,3 +269,15 @@ export const simulateMobilePayment = onCall(callableOptions, localized(async (re
   if (out.httpStatus !== 200) throw new HttpsError('failed-precondition', String((out.body as { error?: string }).error));
   return out.body;
 }));
+
+/** Part de frais de service plateforme à percevoir avec ce paiement. */
+function pendingFee(
+  payments: FirebaseFirestore.QueryDocumentSnapshot[], order: FirebaseFirestore.DocumentSnapshot, settlesOrder: boolean,
+): number {
+  return feeForPayment({
+    settlesOrder,
+    feeTotal: Number(order.get('platformFee') ?? 0),
+    feePaid: Number(order.get('platformFeePaid') ?? 0),
+    feePending: payments.filter((d) => d.get('status') === 'pending').reduce((t, d) => t + Number(d.get('fee') ?? 0), 0),
+  });
+}

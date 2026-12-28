@@ -86,11 +86,32 @@ export function applyPaymentToOrder(
     updatedAt: FieldValue.serverTimestamp(),
   };
   if (payment.tip && payment.tip > 0) update.tipTotal = FieldValue.increment(payment.tip);
+  if (payment.fee && payment.fee > 0) {
+    update.platformFeePaid = FieldValue.increment(payment.fee);
+    // Registre des commissions de l'éditeur : une ligne par paiement.
+    tx.set(db.collection('commissions').doc(payment.id), {
+      companyId: reads.restaurantRef.parent.parent!.id,
+      companyName: String(reads.company.get('commercialName') ?? ''),
+      restaurantId: reads.restaurantRef.id,
+      restaurantName: String(reads.restaurant.get('name') ?? ''),
+      orderId: reads.order.id,
+      orderNumber: reads.order.get('displayNumber') ?? null,
+      paymentId: payment.id,
+      method: payment.method,
+      currency: String(reads.order.get('currency') ?? ''),
+      orderTotal: total,
+      amount: payment.fee,
+      businessDate: reads.day,
+      status: 'collected',
+      remittanceId: null,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  }
 
   let number: string | null = reads.order.get('receiptNumber') ?? null;
   // R1 — Statistiques du jour : chiffre d'affaires par moyen de paiement,
   // et ventes par produit quand la commande est soldée.
-  let delta = paymentDelta(payment.method, payment.amount, payment.tip ?? 0);
+  let delta = paymentDelta(payment.method, payment.amount, payment.tip ?? 0, payment.fee ?? 0);
   if (paymentStatus === 'paid' && !number) {
     const lines = ((reads.order.get('lines') as PaidLine[] | undefined) ?? []).map((l) => ({
       productId: String(l.productId), name: String(l.name), quantity: Number(l.quantity), lineTotal: Number(l.lineTotal),
@@ -105,7 +126,7 @@ export function applyPaymentToOrder(
       .filter((d) => d.get('status') === 'succeeded' && d.id !== payment.id)
       .map((d) => ({
         id: d.id, method: String(d.get('method')), amount: Number(d.get('amount')),
-        change: Number(d.get('change') ?? 0), tip: Number(d.get('tip') ?? 0),
+        change: Number(d.get('change') ?? 0), tip: Number(d.get('tip') ?? 0), fee: Number(d.get('fee') ?? 0),
       }));
     succeeded.push(payment);
     const c = reads.company;

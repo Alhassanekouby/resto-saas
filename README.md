@@ -278,3 +278,25 @@ une région SMS autorisée (Authentication → Settings → SMS region policy) l
 - **Fiche de l'établissement** (onglet Établissements, icône ✎) : adresse, **ville**, téléphone,
   **position GPS** (copiée depuis Google Maps) — à renseigner pour apparaître dans le filtre et
   sur la carte.
+
+## Commission de la plateforme (frais de service de l'éditeur)
+
+- **Principe** : frais de service payés par le **client**, en plus de l'addition, **hors TVA et hors
+  chiffre d'affaires** (comme le pourboire). Le restaurant les perçoit **avec le paiement qui solde la
+  commande** et les reverse à l'éditeur sur demande.
+- **Réglages** (super administrateur → onglet *Commissions*) : activation, pourcentage du total de la
+  commande (après réduction), montant fixe **par devise** (ex. `GNF 1000, XOF 100`), affichage ou non
+  dans le panier du client (toujours sur l'addition et le ticket), calendrier des demandes.
+- **Exceptions par entreprise** (onglet *Entreprises* → ⋮ → *Commission particulière*) : réglage
+  général, taux particulier ou exonération.
+- **Partout, séparé des ressources du restaurant** : commande (`platformFee`), addition (« Frais de
+  service plateforme », « TOTAL À PAYER »), ticket (« dont frais de service plateforme », « Total
+  payé », mention « perçus pour le compte de l'éditeur »), caisse (attendus dans le tiroir s'ils sont
+  en espèces), tableau de bord et extractions (« Commissions plateforme (dues à l'éditeur) »).
+- **Registre** `commissions/{paiement}` : une ligne par paiement qui perçoit des frais ; statuts
+  *À réclamer → Réclamée → Reversée*, ou *Abandonnée* (geste commercial, remboursement).
+- **Reversements** `commission_remittances` : demandes par entreprise et par devise, créées à la main
+  ou par le **calendrier** (chaque semaine ou chaque mois, fonction planifiée `scheduledRemittances`
+  à 6 h UTC), avec échéance. L'entreprise voit ses demandes (onglet *Plateforme*) et **déclare son
+  paiement** ; l'éditeur **confirme l'encaissement**. Les demandes en retard sont signalées.
+- **Export** Excel / PDF : synthèse par entreprise et devise, transactions, demandes de reversement.

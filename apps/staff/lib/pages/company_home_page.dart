@@ -14,6 +14,7 @@ import 'cashier_page.dart';
 import 'dashboard_page.dart';
 import 'floor_page.dart';
 import 'kitchen_page.dart';
+import 'commission_pages.dart';
 import 'loyalty_pages.dart';
 import 'menu_page.dart';
 import 'waiter_page.dart';
@@ -66,6 +67,12 @@ class CompanyHomePage extends StatelessWidget {
         (
           Tab(icon: const Icon(Icons.insights), text: tr('Tableau de bord')),
           DashboardTab(session: session, company: _company),
+        ),
+      // Commission de la plateforme : demandes de reversement à payer.
+      if (session.canManageCompany)
+        (
+          Tab(icon: const Icon(Icons.account_balance_wallet), text: tr('Plateforme')),
+          CompanyCommissionTab(companyId: session.companyId!),
         ),
       // Fidélité : clients du menu QR code, coupons, parrainage.
       if (session.canEditCatalog) ...[

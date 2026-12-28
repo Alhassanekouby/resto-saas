@@ -13,6 +13,10 @@ export {
 export { onOrderUpdated } from './handlers/orderEvents';
 export { issueBill } from './handlers/issueBill';
 export {
+  saveCommissionSettings, setCompanyCommission, createRemittance, runRemittanceCycle, scheduledRemittances,
+  declareRemittancePayment, confirmRemittance, cancelRemittance, waiveCommission, exportCommissions, onCommissionWritten, remittanceTrackingReport,
+} from './handlers/commission';
+export {
   onRestaurantWritten, onCompanyUpdated, setPlatformSettings, setCompanyMarketplace,
 } from './handlers/marketplace';
 export { createRestaurant } from './handlers/createRestaurant';

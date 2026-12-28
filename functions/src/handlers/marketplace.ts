@@ -7,6 +7,7 @@ import { writeAudit } from '../lib/audit';
 import { setPlatformSettingsSchema, setCompanyMarketplaceSchema } from '../domain/schemas';
 import { buildEntry, entryId } from '../domain/marketplace';
 import { localized } from '../i18n/translate';
+import { commissionFrom, effectiveCommission, sameCommission, CommissionOverride } from '../domain/commission';
 
 const settingsRef = () => db.collection('platform').doc('settings');
 const marketplace = () => db.collection('marketplace');
@@ -50,6 +51,15 @@ export const onRestaurantWritten = onDocumentWritten(
     const restaurant = event.data?.after.exists ? event.data.after.data() : undefined;
     const company = restaurant ? (await db.collection('companies').doc(companyId).get()).data() : undefined;
     await syncRestaurant(companyId, restaurantId, company, restaurant);
+    // Commission affichée au menu client : recopiée si elle a changé.
+    if (restaurant) {
+      const settings = commissionFrom((await db.collection('platform').doc('settings').get()).get('commission'));
+      const eff = effectiveCommission(settings, company?.commissionOverride as CommissionOverride | undefined,
+        String(restaurant.currency ?? ''));
+      if (!sameCommission(restaurant.platformCommission, eff)) {
+        await event.data!.after.ref.update({ platformCommission: eff });
+      }
+    }
   },
 );
 

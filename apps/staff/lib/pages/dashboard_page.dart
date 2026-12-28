@@ -12,6 +12,13 @@ import 'cashier_page.dart' show paymentMethodLabels;
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
+/// Date courte (jj/mm/aaaa, heure locale).
+String _day(DateTime t) {
+  final l = t.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(l.day)}/${two(l.month)}/${l.year}';
+}
+
 /// Totaux d'une période, additionnés à partir des documents du jour.
 class PeriodStats {
   int revenue = 0;
@@ -22,6 +29,8 @@ class PeriodStats {
   int refundsTotal = 0;
   // Pourboires : hors chiffre d'affaires.
   int tipsTotal = 0;
+  // Commissions de la plateforme perçues : dues à l'éditeur, hors CA.
+  int platformFeesTotal = 0;
   int cancelledCount = 0;
   final Map<String, int> byMethod = {};
   final Map<String, int> byChannel = {};
@@ -38,6 +47,7 @@ class PeriodStats {
     vatCollected += _int(d['vatCollected']);
     refundsTotal += _int(d['refundsTotal']);
     tipsTotal += _int(d['tipsTotal']);
+    platformFeesTotal += _int(d['platformFeesTotal']);
     cancelledCount += _int(d['cancelledCount']);
     revenueByDay['${d['date']}'] = _int(d['revenue']);
     void sumMap(Map<String, int> into, Object? from) {
@@ -100,6 +110,7 @@ class _DashboardState extends State<_Dashboard> {
   String? _streamsFor;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _stats;
   late Stream<QuerySnapshot<Map<String, dynamic>>> _sessions;
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _balance;
 
   RestaurantDoc get _restaurant {
     for (final r in widget.restaurants) {
@@ -125,6 +136,10 @@ class _DashboardState extends State<_Dashboard> {
     _stats = _restaurant.reference
         .collection('daily_stats')
         .where('date', isGreaterThanOrEqualTo: _dayKeys.first)
+        .snapshots();
+    _balance = _restaurant.reference
+        .collection('commission_balance')
+        .doc('current')
         .snapshots();
     _sessions = _restaurant.reference
         .collection('cash_sessions')
@@ -208,6 +223,7 @@ class _DashboardState extends State<_Dashboard> {
                   _Kpi(tr('TVA collectée'), m(stats.vatCollected), Icons.account_balance),
                   _Kpi(tr('Remboursements'), m(stats.refundsTotal), Icons.undo),
                   _Kpi(tr('Pourboires (hors CA)'), m(stats.tipsTotal), Icons.volunteer_activism),
+                  _CommissionKpi(balance: _balance, periodTotal: stats.platformFeesTotal, money: m),
                   _Kpi(tr('Annulations'), '${stats.cancelledCount}', Icons.cancel_outlined),
                 ]),
                 if (_days > 1) ...[
@@ -325,11 +341,49 @@ class _DashboardState extends State<_Dashboard> {
   }
 }
 
+/// Commissions plateforme à reverser : cumul depuis le dernier versement
+/// confirmé (remis à zéro à chaque versement), quelle que soit la période.
+class _CommissionKpi extends StatelessWidget {
+  const _CommissionKpi({required this.balance, required this.periodTotal, required this.money});
+  final Stream<DocumentSnapshot<Map<String, dynamic>>> balance;
+  final int periodTotal;
+  final String Function(int) money;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: balance,
+      builder: (context, s) {
+        final d = s.data?.data();
+        if (d == null) {
+          // Solde pas encore calculé : on affiche le montant de la période.
+          return _Kpi(tr('Commissions plateforme (dues à l\'éditeur)'), money(periodTotal), Icons.account_balance_wallet);
+        }
+        final due = _int(d['due']);
+        final requested = _int(d['requested']);
+        final at = d['lastRemittedAt'];
+        final notes = <String>[
+          if (at is Timestamp)
+            tr('Depuis le dernier versement du {0} ({1})',
+                [_day(at.toDate()), money(_int(d['lastRemittedAmount']))])
+          else
+            tr('Aucun versement effectué pour le moment'),
+          if (requested > 0) tr('dont {0} déjà réclamés par l\'éditeur', [money(requested)]),
+          tr('Perçues sur la période : {0}', [money(periodTotal)]),
+        ];
+        return _Kpi(tr('Commissions plateforme à reverser'), money(due), Icons.account_balance_wallet,
+            note: notes.join('\n'));
+      },
+    );
+  }
+}
+
 class _Kpi extends StatelessWidget {
-  const _Kpi(this.label, this.value, this.icon);
+  const _Kpi(this.label, this.value, this.icon, {this.note});
   final String label;
   final String value;
   final IconData icon;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -346,6 +400,10 @@ class _Kpi extends StatelessWidget {
               const SizedBox(height: 8),
               Text(label, style: theme.textTheme.bodyMedium),
               Text(value, style: theme.textTheme.headlineSmall),
+              if (note != null) ...[
+                const SizedBox(height: 4),
+                Text(note!, style: theme.textTheme.bodySmall),
+              ],
             ],
           ),
         ),

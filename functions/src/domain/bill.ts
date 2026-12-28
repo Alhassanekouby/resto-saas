@@ -31,6 +31,9 @@ export function buildBill(input: BillInput) {
   const total = num(o.total);
   const paid = num(o.paidAmount) - num(o.refundedAmount);
   const remaining = Math.max(0, total - paid);
+  // Frais de service plateforme : en plus, hors TVA, dus à l'éditeur.
+  const platformFee = num(o.platformFee);
+  const platformFeeDue = Math.max(0, platformFee - num(o.platformFeePaid));
   const tips = tipSettings(input.restaurant);
   const discount = o.discount as { code?: string; label?: string | null; amount?: number } | null | undefined;
   return {
@@ -63,6 +66,10 @@ export function buildBill(input: BillInput) {
     total,
     paid,
     remaining,
+    platformFee,
+    platformFeeDue,
+    /** À payer maintenant : reste de l'addition + frais de service. */
+    totalToPay: remaining + platformFeeDue,
     tipsEnabled: tips.enabled,
     tipSuggestions: tips.enabled && remaining > 0 ? tipSuggestions(remaining, tips.percents) : [],
   };

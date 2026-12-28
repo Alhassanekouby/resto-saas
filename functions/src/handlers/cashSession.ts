@@ -77,6 +77,7 @@ export const closeCashSession = onCall(callableOptions, localized(async (request
       ...payments.docs.filter((d) => d.get('status') === 'succeeded').map((d) => ({
         method: d.get('method') as PaymentMethod, kind: 'payment' as const, amount: Number(d.get('amount')),
         tip: Number(d.get('tip') ?? 0),
+        fee: Number(d.get('fee') ?? 0),
       })),
       ...refunds.docs.map((d) => ({
         method: d.get('method') as PaymentMethod, kind: 'refund' as const, amount: Number(d.get('amount')),

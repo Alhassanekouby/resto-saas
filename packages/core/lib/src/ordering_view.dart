@@ -200,6 +200,26 @@ class _OrderingViewState extends State<OrderingView> {
     );
   }
 
+  /// Commission de la plateforme recopiée sur l'établissement (frais de
+  /// service payés par le client en plus, hors TVA).
+  Map<String, dynamic>? _commission;
+
+  /// Frais de service plateforme estimés pour le panier.
+  int get _fee {
+    final c = _commission;
+    if (c == null || _cart.isEmpty) return 0;
+    final bp = (c['percentBp'] as num?)?.toInt() ?? 0;
+    final fixed = (c['fixed'] as num?)?.toInt() ?? 0;
+    return (_payable * bp / 10000).round() + fixed;
+  }
+
+  /// Ligne de détail des frais dans le panier (le total les inclut toujours).
+  bool get _showFee => _commission?['show'] != false && _fee > 0;
+
+  /// Montant à payer par le client : total + frais de service de la
+  /// plateforme (collectés par le restaurant).
+  int get _toPay => _payable + _fee;
+
   /// Total à payer, après réduction éventuelle.
   int get _payable {
     final coupon = _coupon;
@@ -297,6 +317,7 @@ class _OrderingViewState extends State<OrderingView> {
           return const Center(child: CircularProgressIndicator());
         }
         final restaurant = restaurantSnap.data!.data();
+        _commission = (restaurant?['platformCommission'] as Map?)?.cast<String, dynamic>();
         if (restaurant == null) {
           return Center(child: Text(tr('Ce restaurant est introuvable ou fermé.')));
         }
@@ -447,7 +468,7 @@ class _OrderingViewState extends State<OrderingView> {
                       ),
                     ),
                     child: Text(
-                        tr('Voir le panier ({0}) · {1}', [_cart.itemCount, formatMoney(_payable, currency)])),
+                        tr('Voir le panier ({0}) · {1}', [_cart.itemCount, formatMoney(_toPay, currency)])),
                   ),
           ),
         ),
@@ -636,6 +657,14 @@ class _OrderingViewState extends State<OrderingView> {
                   ),
           ),
           if (widget.coupons != null && !_cart.isEmpty) _couponBox(currency),
+          if (_showFee)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(children: [
+                Expanded(child: Text(tr('Frais de service plateforme'))),
+                Text(formatMoney(_fee, currency)),
+              ]),
+            ),
           if (widget.askCustomerName)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -664,7 +693,7 @@ class _OrderingViewState extends State<OrderingView> {
               child: _sending
                   ? const SizedBox(
                       height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(tr('Commander · {0}', [formatMoney(_payable, currency)])),
+                  : Text(tr('Commander · {0}', [formatMoney(_toPay, currency)])),
             ),
           ),
         ],

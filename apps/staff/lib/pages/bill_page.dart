@@ -82,6 +82,10 @@ class BillPage extends StatelessWidget {
                   row(tr('Déjà payé'), m(b['paid'])),
                   row(tr('Reste à payer'), m(b['remaining']), bold: true),
                 ],
+                if (_int(b['platformFeeDue']) > 0) ...[
+                  row(tr('Frais de service plateforme'), m(b['platformFeeDue'])),
+                  row(tr('TOTAL À PAYER'), m(b['totalToPay']), bold: true),
+                ],
                 if (suggestions.isNotEmpty) ...[
                   const Divider(color: Colors.black54),
                   Text(tr('Pourboire (facultatif, non soumis à TVA)'), style: mono),

@@ -91,6 +91,8 @@ export interface SessionMovement {
   amount: number;
   /** Pourboire encaissé avec ce paiement (en plus de l'addition). */
   tip?: number;
+  /** Frais de service plateforme encaissés avec ce paiement (dus à l'éditeur). */
+  fee?: number;
 }
 
 export interface SessionReport {
@@ -106,6 +108,9 @@ export interface SessionReport {
   /** Pourboires par moyen de paiement ; ceux en espèces sont dans le tiroir. */
   tipsByMethod: Record<PaymentMethod, number>;
   tipsTotal: number;
+  /** Commissions de la plateforme perçues, à reverser à l'éditeur. */
+  platformFeesByMethod: Record<PaymentMethod, number>;
+  platformFeesTotal: number;
 }
 
 /**
@@ -125,8 +130,10 @@ export function closeSessionReport(
   let cashIn = 0;
   let cashOut = 0;
   const tipsByMethod = { cash: 0, orange_money: 0, mtn_momo: 0 } as Record<PaymentMethod, number>;
+  const feesByMethod = { cash: 0, orange_money: 0, mtn_momo: 0 } as Record<PaymentMethod, number>;
   for (const m of movements) {
     if (m.kind === 'payment' && m.tip) tipsByMethod[m.method] += m.tip;
+    if (m.kind === 'payment' && m.fee) feesByMethod[m.method] += m.fee;
     const signed = m.kind === 'payment' ? m.amount : -m.amount;
     totalsByMethod[m.method] += signed;
     if (m.method === 'cash') {
@@ -135,7 +142,8 @@ export function closeSessionReport(
     }
   }
   // Les pourboires en espèces sont dans le tiroir : ils sont attendus aussi.
-  const expectedCash = openingFloat + cashIn + tipsByMethod.cash - cashOut;
+  // Pourboires et commissions perçus en espèces : aussi dans le tiroir.
+  const expectedCash = openingFloat + cashIn + tipsByMethod.cash + feesByMethod.cash - cashOut;
   return {
     openingFloat,
     totalsByMethod,
@@ -148,6 +156,8 @@ export function closeSessionReport(
     refundsCount: movements.filter((m) => m.kind === 'refund').length,
     tipsByMethod,
     tipsTotal: tipsByMethod.cash + tipsByMethod.orange_money + tipsByMethod.mtn_momo,
+    platformFeesByMethod: feesByMethod,
+    platformFeesTotal: feesByMethod.cash + feesByMethod.orange_money + feesByMethod.mtn_momo,
   };
 }
 

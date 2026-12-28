@@ -110,6 +110,24 @@ class Api {
   Future<Map<String, dynamic>> setCompanyMarketplace({required String companyId, required bool listed}) =>
       _call('setCompanyMarketplace', {'companyId': companyId, 'listed': listed});
 
+  // ----- Commission de la plateforme -----
+  Future<Map<String, dynamic>> saveCommissionSettings(Map<String, dynamic> data) =>
+      _call('saveCommissionSettings', data);
+  Future<Map<String, dynamic>> setCompanyCommission(Map<String, dynamic> data) =>
+      _call('setCompanyCommission', data);
+  Future<Map<String, dynamic>> createRemittance(Map<String, dynamic> data) => _call('createRemittance', data);
+  Future<Map<String, dynamic>> runRemittanceCycle() => _call('runRemittanceCycle', {});
+  Future<Map<String, dynamic>> declareRemittancePayment(Map<String, dynamic> data) =>
+      _call('declareRemittancePayment', data);
+  Future<Map<String, dynamic>> confirmRemittance(Map<String, dynamic> data) => _call('confirmRemittance', data);
+  Future<Map<String, dynamic>> cancelRemittance(Map<String, dynamic> data) => _call('cancelRemittance', data);
+  Future<Map<String, dynamic>> waiveCommission(Map<String, dynamic> data) => _call('waiveCommission', data);
+  Future<Map<String, dynamic>> exportCommissions(Map<String, dynamic> data) => _call('exportCommissions', data);
+
+  /// Super administrateur : suivi des versements (format json, xlsx ou pdf).
+  Future<Map<String, dynamic>> remittanceTrackingReport(Map<String, dynamic> data) =>
+      _call('remittanceTrackingReport', data);
+
   Future<Map<String, dynamic>> cancelOrder(Map<String, dynamic> data) =>
       _call('cancelOrder', data);
 
