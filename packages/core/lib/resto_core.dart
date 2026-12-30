@@ -10,4 +10,7 @@ export 'src/money.dart';
 export 'src/offline.dart';
 export 'src/order_api.dart';
 export 'src/order_status_view.dart';
+export 'src/order_chat.dart';
+export 'src/online_payment.dart';
+export 'src/payment_methods.dart';
 export 'src/ordering_view.dart';

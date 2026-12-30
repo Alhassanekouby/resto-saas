@@ -17,6 +17,7 @@ import 'kitchen_page.dart';
 import 'commission_pages.dart';
 import 'loyalty_pages.dart';
 import 'menu_page.dart';
+import 'messages_page.dart';
 import 'waiter_page.dart';
 
 /// Espace de l'administrateur client et du propriétaire :
@@ -31,63 +32,94 @@ class CompanyHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Onglets selon le rôle : le gérant ne voit que le menu de ses établissements.
-    final tabs = <(Tab, Widget)>[
+    // Onglet (3e valeur) : true = regroupé dans l'encadré jaune et bleu.
+    final tabs = <(Widget, Widget, bool)>[
       if (session.canManageCompany) ...[
         (
           Tab(icon: const Icon(Icons.storefront), text: tr('Établissements')),
           _RestaurantsTab(session: session, company: _company),
+          false,
         ),
         (
           Tab(icon: const Icon(Icons.groups), text: tr('Employés')),
           _EmployeesTab(session: session, company: _company),
+          false,
         ),
       ],
       (
         Tab(icon: const Icon(Icons.restaurant_menu), text: tr('Menu')),
         MenuTab(session: session, company: _company),
+        false,
       ),
       (
         Tab(icon: const Icon(Icons.room_service), text: tr('Prise de commande')),
         WaiterTab(session: session, company: _company),
+        false,
+      ),
+      // Messages des clients (tchat des commandes), avec le nombre de non-lus.
+      (
+        Tab(
+          icon: ValueListenableBuilder<int>(
+            valueListenable: unreadCustomerMessages,
+            builder: (context, n, _) => Badge(
+              isLabelVisible: n > 0,
+              label: Text('$n'),
+              child: const Icon(Icons.forum),
+            ),
+          ),
+          text: tr('Messages'),
+        ),
+        MessagesTab(session: session, company: _company),
+        false,
       ),
       (
         Tab(icon: const Icon(Icons.table_restaurant), text: tr('Salle')),
         FloorTab(session: session, company: _company),
+        false,
       ),
       (
         Tab(icon: const Icon(Icons.soup_kitchen), text: tr('Cuisine')),
         KitchenTab(session: session, company: _company),
+        false,
       ),
       if (session.canCash)
         (
           Tab(icon: const Icon(Icons.point_of_sale), text: tr('Caisse')),
           CashierTab(session: session, company: _company),
+          false,
         ),
       if (session.canEditCatalog)
         (
           Tab(icon: const Icon(Icons.insights), text: tr('Tableau de bord')),
           DashboardTab(session: session, company: _company),
+          false,
         ),
       // Commission de la plateforme : demandes de reversement à payer.
       if (session.canManageCompany)
         (
-          Tab(icon: const Icon(Icons.account_balance_wallet), text: tr('Plateforme')),
+          Tab(icon: const Icon(Icons.account_balance_wallet), text: tr('Plateforme'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
           CompanyCommissionTab(companyId: session.companyId!),
+          true,
         ),
       // Fidélité : clients du menu QR code, coupons, parrainage.
       if (session.canEditCatalog) ...[
         (
-          Tab(icon: const Icon(Icons.people_alt), text: tr('Clients')),
+          Tab(icon: const Icon(Icons.people_alt), text: tr('Clients'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
           CustomersTab(session: session, company: _company),
+          true,
         ),
         (
-          Tab(icon: const Icon(Icons.local_offer), text: tr('Coupons')),
+          Tab(icon: const Icon(Icons.local_offer), text: tr('Coupons'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
           CouponsTab(session: session, company: _company),
+          true,
         ),
       ],
     ];
 
-    return DefaultTabController(
+    return CustomerMessageWatcher(
+      session: session,
+      company: _company,
+      child: DefaultTabController(
       length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
@@ -107,12 +139,58 @@ class CompanyHomePage extends StatelessWidget {
               onPressed: () => FirebaseAuth.instance.signOut(),
             ),
           ],
-          bottom: TabBar(isScrollable: tabs.length > 5, tabs: [for (final t in tabs) t.$1]),
+          bottom: TabBar(
+            isScrollable: tabs.length > 5,
+            tabAlignment: tabs.length > 5 ? TabAlignment.start : null,
+            labelPadding: EdgeInsets.zero,
+            tabs: [
+              for (var i = 0; i < tabs.length; i++)
+                _framedTab(
+                  tabs[i].$1,
+                  grouped: tabs[i].$3,
+                  first: tabs[i].$3 && (i == 0 || !tabs[i - 1].$3),
+                  last: tabs[i].$3 && (i == tabs.length - 1 || !tabs[i + 1].$3),
+                ),
+            ],
+          ),
         ),
         body: TabBarView(children: [for (final t in tabs) t.$2]),
       ),
+      ),
     );
   }
+}
+
+/// Onglet de la barre ; les onglets regroupés (Plateforme, Clients, Coupons)
+/// forment un seul encadré épais jaune (extérieur) et bleu (intérieur).
+PreferredSizeWidget _framedTab(Widget tab, {required bool grouped, required bool first, required bool last}) {
+  const height = 72.0;
+  const padding = EdgeInsets.symmetric(horizontal: 16);
+  if (!grouped) {
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(height),
+      child: Padding(padding: padding, child: tab),
+    );
+  }
+  const yellow = BorderSide(color: RestoColors.yellow, width: 4);
+  const blue = BorderSide(color: RestoColors.blue, width: 3);
+  return PreferredSize(
+    preferredSize: const Size.fromHeight(height),
+    child: Container(
+      margin: EdgeInsets.only(top: 2, bottom: 2, left: first ? 8 : 0, right: last ? 8 : 0),
+      decoration: BoxDecoration(
+        color: RestoColors.yellow.withValues(alpha: 0.08),
+        border: Border(top: yellow, bottom: yellow, left: first ? yellow : BorderSide.none, right: last ? yellow : BorderSide.none),
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(top: blue, bottom: blue, left: first ? blue : BorderSide.none, right: last ? blue : BorderSide.none),
+        ),
+        padding: padding,
+        child: tab,
+      ),
+    ),
+  );
 }
 
 class _RestaurantsTab extends StatelessWidget {

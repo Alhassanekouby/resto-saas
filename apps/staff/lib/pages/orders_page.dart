@@ -153,6 +153,14 @@ class _OrdersState extends State<_Orders> {
       title: Text('$where · ${formatMoney(_int(o['total']) + _int(o['platformFee']), '${o['currency'] ?? ''}')}'),
       subtitle: Text(orderStatusLabels[o['status']] ?? '${o['status']}'),
       trailing: Wrap(spacing: 8, children: [
+        // Tchat avec le client qui a passé la commande.
+        if (o['customerUid'] != null)
+          OrderChatButton(
+            orderRef: d.reference,
+            order: o,
+            side: 'staff',
+            title: tr('Commande n° {0} · {1}', [o['displayNumber'], o['customerName'] ?? tr('Client')]),
+          ),
         // Addition à présenter au client (avec suggestions de pourboire).
         if (o['paymentStatus'] != 'paid')
           OutlinedButton.icon(

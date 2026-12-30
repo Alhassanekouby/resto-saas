@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ELECTRONIC_METHODS } from './paymentCatalog';
 import { COMPANY_ROLES } from './roles';
 import { COUNTRIES } from './countries';
 
@@ -153,15 +154,37 @@ export const recordCashPaymentSchema = z.object({
   idempotencyKey,
 });
 
+const electronicMethod = z.enum(ELECTRONIC_METHODS);
+/** Téléphone obligatoire pour le mobile money, inutile pour une carte. */
+const phoneForMethod = (d: { method: string; phone?: string }) => d.method === 'card' || (d.phone ?? '').length >= 8;
+
 export const initiateMobilePaymentSchema = z.object({
   ...ids,
   orderId: z.string().min(1).max(64),
   amount,
-  method: z.enum(['orange_money', 'mtn_momo']),
-  phone: z.string().trim().min(8).max(20),
+  method: electronicMethod,
+  phone: z.string().trim().max(20).optional(),
   /** Pourboire : prélevé en plus du montant de l'addition. */
   tip: z.number().int().min(0).max(1_000_000_000_000).default(0),
   idempotencyKey,
+}).refine(phoneForMethod, { message: 'Numéro de téléphone requis pour le mobile money.', path: ['phone'] });
+
+/** Client : paiement en ligne du reste à payer de SA commande. */
+export const initiateOnlinePaymentSchema = z.object({
+  ...ids,
+  orderId: z.string().min(1).max(64),
+  method: electronicMethod,
+  phone: z.string().trim().max(20).optional(),
+  idempotencyKey,
+}).refine(phoneForMethod, { message: 'Numéro de téléphone requis pour le mobile money.', path: ['phone'] });
+
+export const paymentOptionsSchema = z.object({ ...ids });
+
+export const savePaymentProvidersSchema = z.object({
+  providers: z.record(z.string(), z.object({
+    enabled: z.boolean(),
+    mode: z.enum(['sandbox', 'live']).default('sandbox'),
+  })),
 });
 
 export const simulateMobilePaymentSchema = z.object({
@@ -360,3 +383,21 @@ export const remittanceTrackingSchema = z.object({
   status: z.enum(['all', 'paid', 'pending', 'late', 'cancelled']).default('all'),
   format: z.enum(['json', 'xlsx', 'pdf']).default('json'),
 }).refine((d) => d.from <= d.to, { message: 'La date de fin doit suivre la date de début.', path: ['to'] });
+
+export const revealCustomerContactSchema = z.object({
+  companyId: z.string().min(1),
+  customerUid: z.string().min(1).max(128),
+});
+
+export const sendOrderMessageSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  orderId: z.string().min(1).max(64),
+  text: z.string().trim().min(1, 'Message vide.').max(1000, 'Message trop long (1000 caractères maximum).'),
+});
+
+export const listOrderMessagesSchema = z.object({
+  companyId: z.string().min(1),
+  restaurantId: z.string().min(1),
+  orderId: z.string().min(1).max(64),
+});

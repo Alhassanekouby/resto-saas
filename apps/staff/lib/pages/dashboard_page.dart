@@ -223,7 +223,7 @@ class _DashboardState extends State<_Dashboard> {
                   _Kpi(tr('TVA collectée'), m(stats.vatCollected), Icons.account_balance),
                   _Kpi(tr('Remboursements'), m(stats.refundsTotal), Icons.undo),
                   _Kpi(tr('Pourboires (hors CA)'), m(stats.tipsTotal), Icons.volunteer_activism),
-                  _CommissionKpi(balance: _balance, periodTotal: stats.platformFeesTotal, money: m),
+                  _CommissionKpi(key: ValueKey(_restaurant.id), balance: _balance, restaurant: _restaurant, companyId: _restaurant.reference.parent.parent!.id, money: m),
                   _Kpi(tr('Annulations'), '${stats.cancelledCount}', Icons.cancel_outlined),
                 ]),
                 if (_days > 1) ...[
@@ -343,36 +343,47 @@ class _DashboardState extends State<_Dashboard> {
 
 /// Commissions plateforme à reverser : cumul depuis le dernier versement
 /// confirmé (remis à zéro à chaque versement), quelle que soit la période.
-class _CommissionKpi extends StatelessWidget {
-  const _CommissionKpi({required this.balance, required this.periodTotal, required this.money});
+/// Commissions plateforme à reverser : cumul depuis le dernier versement
+/// confirmé (remis à zéro à chaque versement) et date de ce versement.
+class _CommissionKpi extends StatefulWidget {
+  const _CommissionKpi({super.key, required this.balance, required this.restaurant, required this.companyId, required this.money});
   final Stream<DocumentSnapshot<Map<String, dynamic>>> balance;
-  final int periodTotal;
+  final RestaurantDoc restaurant;
+  final String companyId;
   final String Function(int) money;
+
+  @override
+  State<_CommissionKpi> createState() => _CommissionKpiState();
+}
+
+class _CommissionKpiState extends State<_CommissionKpi> {
+  bool _refreshAsked = false;
+
+  /// Solde absent (commissions antérieures) : calcul demandé une fois.
+  void _refresh() {
+    if (_refreshAsked) return;
+    _refreshAsked = true;
+    Api.instance
+        .commissionBalance({'companyId': widget.companyId, 'restaurantId': widget.restaurant.id})
+        .catchError((Object _) => <String, dynamic>{});
+  }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: balance,
+      stream: widget.balance,
       builder: (context, s) {
+        if (s.hasData && !s.data!.exists) WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
         final d = s.data?.data();
-        if (d == null) {
-          // Solde pas encore calculé : on affiche le montant de la période.
-          return _Kpi(tr('Commissions plateforme (dues à l\'éditeur)'), money(periodTotal), Icons.account_balance_wallet);
-        }
-        final due = _int(d['due']);
-        final requested = _int(d['requested']);
-        final at = d['lastRemittedAt'];
-        final notes = <String>[
-          if (at is Timestamp)
-            tr('Depuis le dernier versement du {0} ({1})',
-                [_day(at.toDate()), money(_int(d['lastRemittedAmount']))])
-          else
-            tr('Aucun versement effectué pour le moment'),
-          if (requested > 0) tr('dont {0} déjà réclamés par l\'éditeur', [money(requested)]),
-          tr('Perçues sur la période : {0}', [money(periodTotal)]),
-        ];
-        return _Kpi(tr('Commissions plateforme à reverser'), money(due), Icons.account_balance_wallet,
-            note: notes.join('\n'));
+        final at = d?['lastRemittedAt'];
+        return _Kpi(
+          tr('Commissions plateforme à reverser'),
+          d == null ? '…' : widget.money(_int(d['due'])),
+          Icons.account_balance_wallet,
+          note: at is Timestamp
+              ? tr('Dernier versement : {0}', [_day(at.toDate())])
+              : tr('Aucun versement effectué pour le moment'),
+        );
       },
     );
   }

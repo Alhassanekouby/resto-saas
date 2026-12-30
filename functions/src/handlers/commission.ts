@@ -9,12 +9,13 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
-import { requireCaller, parseInput, callableOptions } from '../lib/callable';
+import { requireCaller, parseInput, callableOptions, enforce } from '../lib/callable';
+import { canViewDashboard } from '../domain/permissions';
 import { writeAudit } from '../lib/audit';
 import { tablesToXlsx, tablesToPdf, Table } from '../lib/tableExport';
 import {
   saveCommissionSettingsSchema, setCompanyCommissionSchema, createRemittanceSchema, remittanceActionSchema,
-  cancelRemittanceSchema, waiveCommissionSchema, exportCommissionsSchema, remittanceTrackingSchema,
+  cancelRemittanceSchema, waiveCommissionSchema, exportCommissionsSchema, remittanceTrackingSchema, paymentOptionsSchema,
 } from '../domain/schemas';
 import {
   commissionFrom, effectiveCommission, groupForRemittance, remittanceDueToday, addDays, commissionSummary,
@@ -561,3 +562,15 @@ export const remittanceTrackingReport = onCall({ ...callableOptions, memory: '51
       base64: file.toString('base64'),
     };
   }));
+
+/**
+ * Tableau de bord : (re)calcule le solde à reverser d'un établissement s'il
+ * n'existe pas encore (commissions perçues avant l'activation du solde).
+ */
+export const commissionBalance = onCall(callableOptions, localized(async (request) => {
+  const caller = requireCaller(request);
+  const input = parseInput(paymentOptionsSchema, request.data);
+  enforce(canViewDashboard(caller.claims, input.companyId, input.restaurantId));
+  await refreshCommissionBalance(input.companyId, input.restaurantId);
+  return { ok: true };
+}));

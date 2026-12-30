@@ -54,7 +54,7 @@ describe('Scénario 21 — clôture de caisse', () => {
     const r = closeSessionReport(100000, movements, 215000);
     expect(r.expectedCash).toBe(220000); // 100 000 + 125 000 − 5 000
     expect(r.difference).toBe(-5000);    // il manque 5 000
-    expect(r.totalsByMethod).toEqual({ cash: 120000, orange_money: 30000, mtn_momo: 0 });
+    expect(r.totalsByMethod).toEqual({ cash: 120000, orange_money: 30000 });
     expect(r.paymentsCount).toBe(3);
     expect(r.refundsCount).toBe(1);
   });

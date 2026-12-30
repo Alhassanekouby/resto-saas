@@ -33,7 +33,8 @@ export function buildBill(input: BillInput) {
   const remaining = Math.max(0, total - paid);
   // Frais de service plateforme : en plus, hors TVA, dus à l'éditeur.
   const platformFee = num(o.platformFee);
-  const platformFeeDue = Math.max(0, platformFee - num(o.platformFeePaid));
+  const platformFeePaid = num(o.platformFeePaid);
+  const platformFeeDue = Math.max(0, platformFee - platformFeePaid);
   const tips = tipSettings(input.restaurant);
   const discount = o.discount as { code?: string; label?: string | null; amount?: number } | null | undefined;
   return {
@@ -68,9 +69,16 @@ export function buildBill(input: BillInput) {
     remaining,
     platformFee,
     platformFeeDue,
+    /** Total de l'addition, frais de service de la plateforme inclus. */
+    grandTotal: total + platformFee,
+    /** Déjà payé, frais de service inclus. */
+    paidWithFees: paid + platformFeePaid,
     /** À payer maintenant : reste de l'addition + frais de service. */
     totalToPay: remaining + platformFeeDue,
     tipsEnabled: tips.enabled,
-    tipSuggestions: tips.enabled && remaining > 0 ? tipSuggestions(remaining, tips.percents) : [],
+    // Pourboire calculé sur le repas ; le total proposé inclut les frais de service.
+    tipSuggestions: tips.enabled && remaining > 0
+      ? tipSuggestions(remaining, tips.percents).map((t) => ({ ...t, total: t.total + platformFeeDue }))
+      : [],
   };
 }

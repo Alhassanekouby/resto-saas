@@ -7,6 +7,7 @@ import '../services/api.dart';
 import '../services/session.dart';
 import '../widgets/form_dialog.dart';
 import 'remittance_tracking_page.dart';
+import 'payments_admin_page.dart';
 import 'commission_pages.dart';
 import 'galaxy_admin_page.dart';
 
@@ -23,7 +24,7 @@ class CompaniesPage extends StatelessWidget {
         .snapshots();
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
       appBar: AppBar(
         title: Text(tr('Administration SaaS')),
@@ -32,6 +33,7 @@ class CompaniesPage extends StatelessWidget {
           Tab(icon: const Icon(Icons.travel_explore), text: tr('Galaxie partenaire')),
           Tab(icon: const Icon(Icons.account_balance_wallet), text: tr('Commissions')),
           Tab(icon: const Icon(Icons.fact_check), text: tr('Suivi des versements')),
+          Tab(icon: const Icon(Icons.security), text: tr('Paiements et sécurité')),
         ]),
         actions: [
           const LanguageButton(),
@@ -66,7 +68,7 @@ class CompaniesPage extends StatelessWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: docs.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
+            separatorBuilder: (context, index) => const Divider(height: 1),
             itemBuilder: (context, i) {
               final c = docs[i].data();
               final status = '${c['status'] ?? 'active'}';
@@ -103,6 +105,7 @@ class CompaniesPage extends StatelessWidget {
         const GalaxyAdminTab(),
         const CommissionAdminTab(),
         const RemittanceTrackingTab(),
+        const PaymentsAdminTab(),
       ]),
       ),
     );

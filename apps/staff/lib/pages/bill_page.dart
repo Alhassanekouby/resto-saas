@@ -76,15 +76,17 @@ class BillPage extends StatelessWidget {
                   row(tr('Réduction (code {0})', [(b['discount'] as Map)['code']]),
                       '-${m((b['discount'] as Map)['amount'])}'),
                 ],
-                row(tr('Total TVA'), m(b['vatTotal'])),
-                row('TOTAL TTC', m(b['total']), bold: true),
-                if (_int(b['paid']) > 0) ...[
-                  row(tr('Déjà payé'), m(b['paid'])),
-                  row(tr('Reste à payer'), m(b['remaining']), bold: true),
-                ],
-                if (_int(b['platformFeeDue']) > 0) ...[
-                  row(tr('Frais de service plateforme'), m(b['platformFeeDue'])),
-                  row(tr('TOTAL À PAYER'), m(b['totalToPay']), bold: true),
+                row(tr('Total TTC (repas)'), m(b['total'])),
+                row(tr('dont TVA'), m(b['vatTotal'])),
+                // Frais de service de la plateforme : inclus dans le total à payer.
+                if (_int(b['platformFee']) > 0)
+                  row(tr('Frais de service plateforme'), m(b['platformFee'])),
+                const Divider(color: Colors.black54),
+                row(tr('TOTAL À PAYER'), m(_int(b['grandTotal']) > 0 ? b['grandTotal'] : _int(b['total']) + _int(b['platformFee'])),
+                    bold: true),
+                if (_int(b['paid']) > 0 || _int(b['paidWithFees']) > 0) ...[
+                  row(tr('Déjà payé'), m(_int(b['paidWithFees']) > 0 ? b['paidWithFees'] : b['paid'])),
+                  row(tr('Reste à payer'), m(b['totalToPay']), bold: true),
                 ],
                 if (suggestions.isNotEmpty) ...[
                   const Divider(color: Colors.black54),

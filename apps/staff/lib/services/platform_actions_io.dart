@@ -17,3 +17,9 @@ Future<void> saveFile(BuildContext context, Uint8List bytes, String fileName, St
     content: Text(tr('Extraction disponible depuis la version web pour le moment.')),
   ));
 }
+
+/// Android : les notifications système passeront par Firebase Cloud
+/// Messaging ; en attendant, l'alerte s'affiche dans l'application.
+Future<void> requestNotificationPermission() async {}
+
+void showSystemNotification(String title, String body) {}

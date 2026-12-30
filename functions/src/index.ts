@@ -14,7 +14,7 @@ export { onOrderUpdated } from './handlers/orderEvents';
 export { issueBill } from './handlers/issueBill';
 export {
   saveCommissionSettings, setCompanyCommission, createRemittance, runRemittanceCycle, scheduledRemittances,
-  declareRemittancePayment, confirmRemittance, cancelRemittance, waiveCommission, exportCommissions, onCommissionWritten, remittanceTrackingReport,
+  declareRemittancePayment, confirmRemittance, cancelRemittance, waiveCommission, exportCommissions, onCommissionWritten, remittanceTrackingReport, commissionBalance,
 } from './handlers/commission';
 export {
   onRestaurantWritten, onCompanyUpdated, setPlatformSettings, setCompanyMarketplace,
@@ -25,6 +25,12 @@ export { createOrder } from './handlers/createOrder';
 export { updateKitchenTask } from './handlers/updateKitchenTask';
 export { markOrderServed } from './handlers/markOrderServed';
 export { openCashSession, closeCashSession } from './handlers/cashSession';
-export { recordCashPayment, initiateMobilePayment, simulateMobilePayment, paymentWebhook } from './handlers/payments';
+export {
+  recordCashPayment, initiateMobilePayment, simulateMobilePayment, paymentWebhook,
+  initiateOnlinePayment, paymentOptions, paymentProviderWebhook, paymentProvidersStatus, savePaymentProviders,
+} from './handlers/payments';
 export { cancelOrder } from './handlers/cancelOrder';
 export { refundPayment } from './handlers/refundPayment';
+
+export { revealCustomerContact, encryptExistingData } from './handlers/security';
+export { sendOrderMessage, listOrderMessages } from './handlers/chat';

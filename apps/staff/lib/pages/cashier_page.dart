@@ -14,9 +14,10 @@ import 'bill_page.dart';
 
 /// Libellés des moyens de paiement.
 Map<String, String> get paymentMethodLabels => {
-  'cash': tr('Espèces'),
-  'orange_money': tr('Orange Money'),
-  'mtn_momo': tr('MTN MoMo'),
+  for (final id in const [
+    'cash', 'orange_money', 'mtn_momo', 'moov_money', 'wave', 'free_money', 'airtel_money', 'tmoney', 'afrimoney', 'card',
+  ])
+    id: paymentMethodLabel(id),
 };
 
 /// Libellés du statut de paiement (indépendant du statut de préparation).
@@ -355,6 +356,9 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         'restaurantId': widget.restaurant.id,
       };
 
+  /// Moyens électroniques du pays de l'établissement (et leur activation).
+  late final Future<Map<String, dynamic>> _options = Api.instance.paymentOptions(_ids);
+
   void _toast(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -477,37 +481,70 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         : tr('Paiement encaissé.'));
   }
 
-  Future<void> _mobile(int remaining, String currency, int feeDue) async {
+  /// Paiement électronique : mobile money (téléphone du client) ou carte
+  /// bancaire (page sécurisée du prestataire, jamais de numéro de carte ici).
+  Future<void> _electronic(int remaining, String currency, int feeDue, {required bool card}) async {
+    List<Map<String, dynamic>> methods;
+    try {
+      final options = await _options;
+      methods = [
+        for (final m in (options['methods'] as List? ?? const []))
+          if ((m as Map)['kind'] == (card ? 'card' : 'mobile')) Map<String, dynamic>.from(m),
+      ];
+    } on ApiException catch (e) {
+      _toast(e.toString());
+      return;
+    }
+    final active = methods.where((m) => m['active'] == true).toList();
+    if (active.isEmpty) {
+      _toast(methods.isEmpty
+          ? (card
+              ? tr('Le paiement par carte n\'est pas proposé dans ce pays.')
+              : tr('Aucun mobile money n\'est proposé dans ce pays.'))
+          : tr('Ce moyen de paiement n\'est pas encore activé. Encaissez en espèces.'));
+      return;
+    }
+    if (!mounted) return;
     final amount = TextEditingController(text: '${remaining + feeDue}');
-    final phone = TextEditingController(text: '+224 ');
+    final prefix = countryOfRestaurant(widget.restaurant.data())?.phonePrefix ?? '+';
+    final phone = TextEditingController(text: '$prefix ');
     final tip = TextEditingController();
     final percents = _tipPercents;
-    var method = 'orange_money';
+    var method = '${active.first['id']}';
     final key = newIdempotencyKey();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => FormDialog(
-        title: tr('Paiement mobile money'),
-        submitLabel: tr('Envoyer la demande'),
+        title: card ? tr('Paiement par carte bancaire') : tr('Paiement mobile money'),
+        submitLabel: card ? tr('Créer le lien de paiement') : tr('Envoyer la demande'),
         fieldsBuilder: (_) => [
-          DropdownButtonFormField<String>(
-            initialValue: method,
-            decoration: InputDecoration(labelText: tr('Opérateur')),
-            items: [
-              DropdownMenuItem(value: 'orange_money', child: Text(tr('Orange Money'))),
-              DropdownMenuItem(value: 'mtn_momo', child: Text(tr('MTN MoMo'))),
-            ],
-            onChanged: (v) => method = v ?? method,
-          ),
-          TextFormField(
-            controller: phone,
-            decoration: InputDecoration(labelText: tr('Téléphone du client')),
-            keyboardType: TextInputType.phone,
-            validator: (v) => RegExp(r'^\+?\d{8,15}$')
-                    .hasMatch((v ?? '').replaceAll(RegExp(r'[\s.-]'), ''))
-                ? null
-                : tr('Numéro invalide'),
-          ),
+          if (!card) ...[
+            DropdownButtonFormField<String>(
+              initialValue: method,
+              decoration: InputDecoration(labelText: tr('Opérateur')),
+              items: [
+                for (final m in methods)
+                  DropdownMenuItem(
+                    value: '${m['id']}',
+                    enabled: m['active'] == true,
+                    child: Text(m['active'] == true
+                        ? paymentMethodLabel('${m['id']}')
+                        : tr('{0} (bientôt disponible)', [paymentMethodLabel('${m['id']}')])),
+                  ),
+              ],
+              onChanged: (v) => method = v ?? method,
+            ),
+            TextFormField(
+              controller: phone,
+              decoration: InputDecoration(labelText: tr('Téléphone du client')),
+              keyboardType: TextInputType.phone,
+              validator: (v) => RegExp(r'^\+?\d{8,15}$')
+                      .hasMatch((v ?? '').replaceAll(RegExp(r'[\s.-]'), ''))
+                  ? null
+                  : tr('Numéro invalide'),
+            ),
+          ] else
+            Text(tr('Le client saisit sa carte sur la page sécurisée du prestataire (lien ou QR code sur son téléphone). Aucun numéro de carte n\'est enregistré.')),
           Text(tr('Reste à payer : {0}', [formatMoney(remaining + feeDue, currency)])),
           if (feeDue > 0)
             Text(tr('dont frais de service plateforme : {0}', [formatMoney(feeDue, currency)])),
@@ -530,13 +567,42 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
           'orderId': widget.orderRef.id,
           'amount': _orderPart(amount, remaining, feeDue),
           if (_tipOf(tip) > 0) 'tip': _tipOf(tip),
-          'method': method,
-          'phone': phone.text,
+          'method': card ? 'card' : method,
+          if (!card) 'phone': phone.text,
           'idempotencyKey': key,
         }),
       ),
     );
     if (result == null) return;
+    final url = result['checkoutUrl'] as String?;
+    if (url != null && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Lien de paiement sécurisé')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('Ouvrez ce lien sur le téléphone du client ou sur ce poste. Le paiement sera confirmé automatiquement.')),
+            const SizedBox(height: 8),
+            SelectableText(url),
+          ]),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Clipboard.setData(ClipboardData(text: url)),
+              icon: const Icon(Icons.copy),
+              label: Text(tr('Copier le lien')),
+            ),
+            if (openExternalUrl != null)
+              TextButton.icon(
+                onPressed: () => openExternalUrl!(url),
+                icon: const Icon(Icons.open_in_new),
+                label: Text(tr('Ouvrir')),
+              ),
+            FilledButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(tr('Fermer'))),
+          ],
+        ),
+      );
+      return;
+    }
     _toast((result['instructions'] as String?) ?? tr('Demande envoyée, en attente du client.'));
   }
 
@@ -636,6 +702,13 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
           appBar: AppBar(
             title: Text(tr('Commande n° {0}', [o['displayNumber']])),
             actions: [
+              if (o['customerUid'] != null)
+                OrderChatButton(
+                  orderRef: widget.orderRef,
+                  order: o,
+                  side: 'staff',
+                  title: tr('Commande n° {0} · {1}', [o['displayNumber'], o['customerName'] ?? tr('Client')]),
+                ),
               if (receiptNumber != null)
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -712,9 +785,14 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
                       label: Text(tr('Espèces')),
                     ),
                     FilledButton.tonalIcon(
-                      onPressed: canPay ? () => _mobile(remaining, currency, _feeDue(o, payments)) : null,
+                      onPressed: canPay ? () => _electronic(remaining, currency, _feeDue(o, payments), card: false) : null,
                       icon: const Icon(Icons.phone_android),
                       label: Text(tr('Mobile money')),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: canPay ? () => _electronic(remaining, currency, _feeDue(o, payments), card: true) : null,
+                      icon: const Icon(Icons.credit_card),
+                      label: Text(tr('Carte bancaire')),
                     ),
                     if (!cancelled)
                       OutlinedButton.icon(
@@ -765,6 +843,7 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         if (_int(d['fee']) > 0) tr('frais plateforme {0}', [formatMoney(_int(d['fee']), currency)]),
         if (_int(d['change']) > 0) tr('monnaie rendue {0}', [formatMoney(_int(d['change']), currency)]),
         if (d['phoneMasked'] != null) '${d['phoneMasked']}',
+        if (d['channel'] == 'online') tr('payé en ligne par le client'),
       ].join(' · ')),
       trailing: Wrap(spacing: 4, children: [
         // Émulateur seulement : on joue le rôle de l'opérateur.

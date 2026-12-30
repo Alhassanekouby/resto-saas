@@ -687,5 +687,55 @@ export const MESSAGES: Record<string, { en: string; es: string; pt: string }> = 
     "en": "Only a fee not yet requested can be waived.",
     "es": "Solo se puede condonar una comisión aún no reclamada.",
     "pt": "Só uma comissão ainda não reclamada pode ser perdoada."
+  },
+  "Ce moyen de paiement n'est pas disponible dans ce pays.": {
+    "en": "This payment method is not available in this country.",
+    "es": "Este medio de pago no está disponible en este país.",
+    "pt": "Este meio de pagamento não está disponível neste país."
+  },
+  "Ce moyen de paiement n'est pas encore activé. Encaissez en espèces.": {
+    "en": "This payment method is not enabled yet. Take cash instead.",
+    "es": "Este medio de pago aún no está activado. Cobre en efectivo.",
+    "pt": "Este meio de pagamento ainda não está ativado. Receba em dinheiro."
+  },
+  "Cette commande est déjà réglée.": {
+    "en": "This order is already paid.",
+    "es": "Este pedido ya está pagado.",
+    "pt": "Este pedido já está pago."
+  },
+  "Cette commande ne vous appartient pas.": {
+    "en": "This order does not belong to you.",
+    "es": "Este pedido no le pertenece.",
+    "pt": "Este pedido não lhe pertence."
+  },
+  "Cette conversation ne vous concerne pas.": {
+    "en": "This conversation is not yours.",
+    "es": "Esta conversación no le concierne.",
+    "pt": "Esta conversa não lhe diz respeito."
+  },
+  "La conversation de cette commande est close.": {
+    "en": "The conversation for this order is closed.",
+    "es": "La conversación de este pedido está cerrada.",
+    "pt": "A conversa deste pedido está encerrada."
+  },
+  "Message trop long (1000 caractères maximum).": {
+    "en": "Message too long (1,000 characters maximum).",
+    "es": "Mensaje demasiado largo (1000 caracteres máximo).",
+    "pt": "Mensagem demasiado longa (máximo de 1000 caracteres)."
+  },
+  "Message vide.": {
+    "en": "Empty message.",
+    "es": "Mensaje vacío.",
+    "pt": "Mensagem vazia."
+  },
+  "Numéro de téléphone requis pour le mobile money.": {
+    "en": "Phone number required for mobile money.",
+    "es": "Número de teléfono obligatorio para el dinero móvil.",
+    "pt": "Número de telefone obrigatório para o dinheiro móvel."
+  },
+  "Simulation : le client paierait par carte sur la page sécurisée du prestataire. Validez ou refusez le paiement.": {
+    "en": "Simulation: the customer would pay by card on the provider's secure page. Approve or decline the payment.",
+    "es": "Simulación: el cliente pagaría con tarjeta en la página segura del proveedor. Valide o rechace el pago.",
+    "pt": "Simulação: o cliente pagaria com cartão na página segura do prestador. Valide ou recuse o pagamento."
   }
 };

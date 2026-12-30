@@ -37,7 +37,7 @@ describe('Pourboire', () => {
       { method: 'orange_money', kind: 'payment', amount: 5000, tip: 500 },
     ], 29000);
     expect(r).toMatchObject({ expectedCash: 29000, difference: 0, tipsTotal: 1500,
-      tipsByMethod: { cash: 1000, orange_money: 500, mtn_momo: 0 } });
+      tipsByMethod: { cash: 1000, orange_money: 500 } });
   });
 
   it('le ticket montre le pourboire hors total TTC', () => {

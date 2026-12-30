@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'money.dart';
+import 'order_chat.dart';
+import 'online_payment.dart';
 import 'i18n.dart';
 import 'theme.dart';
 
@@ -64,6 +66,19 @@ class OrderStatusView extends StatelessWidget {
                       : tr('Gardez cette page ouverte : elle se met à jour toute seule.'),
                   textAlign: TextAlign.center,
                 ),
+                // Tchat avec le restaurant (commande passée par le client).
+                if (o['customerUid'] != null && o['channel'] != 'kiosk') ...[
+                  const SizedBox(height: 12),
+                  Center(
+                    child: OrderChatButton(
+                      orderRef: orderRef,
+                      order: o,
+                      side: 'customer',
+                      title: tr('Commande n° {0}', [o['displayNumber']]),
+                      label: tr('Écrire au restaurant'),
+                    ),
+                  ),
+                ],
                 const Divider(height: 32),
                 for (final l in lines)
                   ListTile(
@@ -107,6 +122,8 @@ class OrderStatusView extends StatelessWidget {
                         style: theme.textTheme.titleLarge),
                   ),
                 ],
+                // Paiement en ligne (mobile money ou carte), si le pays le permet.
+                if (o['channel'] != 'kiosk') OnlinePaymentSection(orderRef: orderRef, order: o),
                 if (onNewOrder != null) ...[
                   const SizedBox(height: 24),
                   OutlinedButton(

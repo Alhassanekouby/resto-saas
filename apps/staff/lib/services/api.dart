@@ -94,6 +94,17 @@ class Api {
   Future<Map<String, dynamic>> simulateMobilePayment(Map<String, dynamic> data) =>
       _call('simulateMobilePayment', data);
 
+  /// Solde des commissions à reverser d'un établissement (recalcul).
+  Future<Map<String, dynamic>> commissionBalance(Map<String, dynamic> data) => _call('commissionBalance', data);
+
+  /// Moyens électroniques disponibles dans le pays de l'établissement.
+  Future<Map<String, dynamic>> paymentOptions(Map<String, dynamic> data) => _call('paymentOptions', data);
+
+  /// Super administrateur : prestataires de paiement (état, activation).
+  Future<Map<String, dynamic>> paymentProvidersStatus() => _call('paymentProvidersStatus', {});
+  Future<Map<String, dynamic>> savePaymentProviders(Map<String, dynamic> providers) =>
+      _call('savePaymentProviders', {'providers': providers});
+
   /// Addition d'une commande (avant paiement), avec suggestions de pourboire.
   Future<Map<String, dynamic>> issueBill({
     required String companyId,
@@ -152,6 +163,13 @@ class Api {
   Future<Map<String, dynamic>> saveCoupon(Map<String, dynamic> data) => _call('saveCoupon', data);
 
   /// Fidélité : suspendre (« blocked ») ou rétablir (« active ») les avantages d'un client.
+  /// Coordonnées complètes d'un client (consultation journalisée).
+  Future<Map<String, dynamic>> revealCustomerContact({required String companyId, required String customerUid}) =>
+      _call('revealCustomerContact', {'companyId': companyId, 'customerUid': customerUid});
+
+  /// Super administrateur : chiffrer les données enregistrées en clair.
+  Future<Map<String, dynamic>> encryptExistingData() => _call('encryptExistingData', {});
+
   Future<Map<String, dynamic>> setCustomerStatus({
     required String companyId,
     required String customerUid,

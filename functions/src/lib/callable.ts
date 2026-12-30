@@ -2,6 +2,7 @@ import { HttpsError, CallableRequest, CallableOptions } from 'firebase-functions
 import { z } from 'zod';
 import { Decision } from '../domain/permissions';
 import { ROLES, Role, UserClaims } from '../domain/roles';
+import { dataEncryptionKey } from './crypto';
 
 /** Lit les claims de l'appelant ; refuse les appels non authentifiés. */
 export function requireCaller(request: CallableRequest): { uid: string; claims: UserClaims } {
@@ -48,4 +49,6 @@ export function enforce(decision: Decision): void {
  */
 export const callableOptions: CallableOptions = {
   enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true',
+  // Clé de chiffrement des données sensibles (Secret Manager).
+  secrets: [dataEncryptionKey],
 };

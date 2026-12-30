@@ -2,6 +2,7 @@
  * R1 — Extraction du tableau de bord (Excel, PDF) : mêmes totaux que l'écran,
  * additionnés jour par jour à partir des documents daily_stats.
  */
+import { METHOD_LABELS } from './paymentCatalog';
 import { Language } from '../i18n/translate';
 
 type Num = Record<string, unknown>;
@@ -229,9 +230,8 @@ export function label(lang: Language, key: LabelKey, args: (string | number)[] =
 
 export function methodLabel(lang: Language, code: string): string {
   if (code === 'cash') return label(lang, 'cashMethod');
-  if (code === 'orange_money') return 'Orange Money';
-  if (code === 'mtn_momo') return 'MTN MoMo';
-  return code;
+  if (code === 'card') return ({ fr: 'Carte bancaire', en: 'Bank card', es: 'Tarjeta bancaria', pt: 'Cartão bancário' } as Record<string, string>)[lang] ?? 'Carte bancaire';
+  return (METHOD_LABELS as Record<string, string>)[code] ?? code;
 }
 
 export function channelLabel(lang: Language, code: string): string {

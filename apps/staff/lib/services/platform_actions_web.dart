@@ -22,3 +22,21 @@ Future<void> saveFile(BuildContext context, Uint8List bytes, String fileName, St
   link.remove();
   web.URL.revokeObjectURL(url);
 }
+
+/// Navigateur : notification système (nouveau message d'un client), si
+/// l'utilisateur l'a autorisée. Sans autorisation, rien ne s'affiche.
+Future<void> requestNotificationPermission() async {
+  try {
+    if (web.Notification.permission == 'default') {
+      await web.Notification.requestPermission().toDart;
+    }
+  } catch (_) {}
+}
+
+void showSystemNotification(String title, String body) {
+  try {
+    if (web.Notification.permission == 'granted') {
+      web.Notification(title, web.NotificationOptions(body: body, tag: 'resto-messages'));
+    }
+  } catch (_) {}
+}

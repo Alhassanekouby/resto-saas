@@ -22,3 +22,7 @@ service-account*.json
 # Système
 .DS_Store
 .idea/
+
+# Secrets locaux des émulateurs (clé de chiffrement)
+.secret.local
+functions/.secret.local

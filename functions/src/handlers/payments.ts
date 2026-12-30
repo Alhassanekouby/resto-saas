@@ -6,14 +6,23 @@ import { writeAudit } from '../lib/audit';
 import { readSettlement, readOpenSession, orderAmounts, applyPaymentToOrder, restaurantRefOf } from '../lib/settlement';
 import {
   recordCashPaymentSchema, initiateMobilePaymentSchema, simulateMobilePaymentSchema, providerNotificationSchema,
+  initiateOnlinePaymentSchema, paymentOptionsSchema, savePaymentProvidersSchema,
 } from '../domain/schemas';
+import {
+  ElectronicMethod, METHOD_LABELS, isCard, methodsForCountry, providerSettingsFrom, chooseAggregator,
+  AGGREGATORS, COUNTRY_WALLETS,
+} from '../domain/paymentCatalog';
+import { encryptJson, encryptText, dataEncryptionKey } from '../lib/crypto';
 import { canActInRestaurant } from '../domain/permissions';
 import { CASH_ROLES } from '../domain/cancellation';
 import { feeForPayment } from '../domain/commission';
 import {
   assertPayableAmount, assertTip, changeDue, remainingDue, normalizePhone, PaymentError, signPayload, verifySignature,
 } from '../domain/payments';
-import { getProvider, isEmulator, webhookSecret } from '../payments/provider';
+import {
+  isEmulator, webhookSecret, simulatedProvider, CONNECTORS, connectorReady, ConnectorNotReadyError, PaymentConnector,
+  NormalizedNotification, connectorStatus,
+} from '../payments/provider';
 import { localized, translateMessage, languageOf } from '../i18n/translate';
 
 function asHttps(err: unknown): never {
@@ -88,47 +97,90 @@ export const recordCashPayment = onCall(callableOptions, localized(async (reques
 }));
 
 /**
- * $1 — Demande de paiement mobile money. Le paiement reste « en attente »
- * jusqu'à la notification signée du prestataire.
+ * Choix du connecteur pour un pays et un moyen de paiement : prestataire
+ * simulé avec les émulateurs ; sinon l'agrégateur activé par le super
+ * administrateur, raccordé, qui couvre ce pays et ce moyen.
  */
-export const initiateMobilePayment = onCall(callableOptions, localized(async (request) => {
-  const caller = requireCaller(request);
-  const input = parseInput(initiateMobilePaymentSchema, request.data);
-  enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
-
-  let phone: string;
-  try {
-    phone = normalizePhone(input.phone);
-  } catch (err) {
-    return asHttps(err);
+async function resolveConnector(country: string, method: ElectronicMethod): Promise<PaymentConnector> {
+  if (isEmulator()) return simulatedProvider;
+  if (!methodsForCountry(country).includes(method)) {
+    throw new HttpsError('failed-precondition', 'Ce moyen de paiement n\'est pas disponible dans ce pays.');
   }
-  let provider;
-  try {
-    provider = getProvider();
-  } catch {
-    throw new HttpsError('unavailable', 'Le paiement mobile money n\'est pas encore activé.');
-  }
+  const settings = providerSettingsFrom((await db.collection('platform').doc('settings').get()).get('payments.providers'));
+  const chosen = chooseAggregator(country, method, settings, (a) => connectorReady(a.id));
+  if (!chosen) throw new HttpsError('unavailable', 'Ce moyen de paiement n\'est pas encore activé. Encaissez en espèces.');
+  return CONNECTORS[chosen.id];
+}
 
+const countryOf = (reads: { restaurant: FirebaseFirestore.DocumentSnapshot; company: FirebaseFirestore.DocumentSnapshot }) =>
+  String(reads.restaurant.get('country') ?? reads.company.get('country') ?? '');
+
+interface ElectronicStart {
+  companyId: string;
+  restaurantId: string;
+  orderId: string;
+  method: ElectronicMethod;
+  phone?: string;
+  idempotencyKey: string;
+  /** null : le client paie tout le reste (frais de service inclus). */
+  amount: number | null;
+  tip: number;
+  actor: { uid: string; claims?: unknown };
+  /** Paiement lancé par le client lui-même (en ligne). */
+  byCustomer: boolean;
+  lang: Parameters<typeof translateMessage>[0];
+}
+
+/**
+ * Demande de paiement électronique (mobile money ou carte). Le paiement reste
+ * « en attente » jusqu'à la notification vérifiée du prestataire.
+ */
+async function startElectronicPayment(input: ElectronicStart) {
+  let phone: string | null = null;
+  if (!isCard(input.method)) {
+    try {
+      phone = normalizePhone(input.phone ?? '');
+    } catch (err) {
+      return asHttps(err);
+    }
+  }
   const restaurantRef = restaurantRefOf(input.companyId, input.restaurantId);
   const paymentRef = restaurantRef.collection('payments').doc(input.idempotencyKey);
 
-  let created: { currency: string; charged: number } | null = null;
+  // Pays de l'établissement : choisit le prestataire avant toute écriture.
+  const pre = await db.runTransaction((tx) => readSettlement(tx, input.companyId, input.restaurantId, input.orderId));
+  if (input.byCustomer && pre.order.get('customerUid') !== input.actor.uid) {
+    throw new HttpsError('permission-denied', 'Cette commande ne vous appartient pas.');
+  }
+  const country = countryOf(pre);
+  const connector = await resolveConnector(country, input.method);
+
+  let created: { currency: string; charged: number; orderNumber: string } | null = null;
   try {
     created = await db.runTransaction(async (tx) => {
       const existing = await tx.get(paymentRef);
       if (existing.exists) return null;
       const reads = await readSettlement(tx, input.companyId, input.restaurantId, input.orderId);
-      const session = await readOpenSession(tx, restaurantRef);
+      // À la caisse : session ouverte obligatoire. En ligne : rattachée si ouverte.
+      let sessionId: string | null = null;
+      if (input.byCustomer) {
+        const state = await tx.get(restaurantRef.collection('cash_state').doc('main'));
+        sessionId = state.exists && state.get('openSessionId') ? String(state.get('openSessionId')) : null;
+      } else {
+        sessionId = (await readOpenSession(tx, restaurantRef)).id;
+      }
       if (reads.order.get('status') === 'cancelled') throw new PaymentError('Cette commande est annulée.');
       const { total, paid, refunded } = orderAmounts(reads.order);
       // Les paiements déjà en attente comptent aussi : on ne demande pas deux fois la même somme.
       const pendingSum = reads.orderPayments.docs
         .filter((d) => d.get('status') === 'pending')
-        .reduce((s, d) => s + Number(d.get('amount')), 0);
+        .reduce((sum, d) => sum + Number(d.get('amount')), 0);
       const remaining = remainingDue(total, paid + pendingSum, refunded);
-      assertPayableAmount(input.amount, remaining);
+      const amount = input.amount ?? remaining;
+      if (amount <= 0) throw new PaymentError('Cette commande est déjà réglée.');
+      assertPayableAmount(amount, remaining);
       assertTip(input.tip, total);
-      const fee = pendingFee(reads.orderPayments.docs, reads.order, input.amount === remaining);
+      const fee = pendingFee(reads.orderPayments.docs, reads.order, amount === remaining);
       const currency = String(reads.order.get('currency'));
       tx.set(paymentRef, {
         id: paymentRef.id,
@@ -137,29 +189,34 @@ export const initiateMobilePayment = onCall(callableOptions, localized(async (re
         orderId: input.orderId,
         orderNumber: reads.order.get('displayNumber'),
         method: input.method,
-        amount: input.amount,
+        amount,
         tip: input.tip,
         fee,
-        // Somme prélevée sur le compte mobile money : addition + pourboire + frais de service.
-        chargedAmount: input.amount + input.tip + fee,
+        // Somme prélevée : addition + pourboire + frais de service.
+        chargedAmount: amount + input.tip + fee,
         change: 0,
         currency,
-        // Seuls les 4 derniers chiffres sont conservés (minimisation des données).
-        phoneMasked: `••••${phone.slice(-4)}`,
-        provider: provider.name,
+        // Minimisation : 4 derniers chiffres en clair, numéro complet chiffré.
+        phoneMasked: phone ? `••••${phone.slice(-4)}` : null,
+        phoneEnc: phone ? encryptText(phone, `payment/${paymentRef.id}:phone`) : null,
+        provider: connector.id,
         providerRef: null,
+        checkoutUrl: null,
+        channel: input.byCustomer ? 'online' : 'counter',
         status: 'pending',
         refundedAmount: 0,
-        cashSessionId: session.id,
-        createdBy: caller.uid,
+        cashSessionId: sessionId,
+        createdBy: input.actor.uid,
         createdAt: FieldValue.serverTimestamp(),
       });
       writeAudit(tx, {
-        companyId: input.companyId, action: 'payment.mobile_initiated', actor: caller,
+        companyId: input.companyId,
+        action: input.byCustomer ? 'payment.online_initiated' : 'payment.mobile_initiated',
+        actor: input.actor as Parameters<typeof writeAudit>[1]['actor'],
         targetType: 'payment', targetId: paymentRef.id,
-        details: { orderId: input.orderId, amount: input.amount, tip: input.tip, method: input.method },
+        details: { orderId: input.orderId, amount, tip: input.tip, method: input.method, provider: connector.id },
       });
-      return { currency, charged: input.amount + input.tip + fee };
+      return { currency, charged: amount + input.tip + fee, orderNumber: String(reads.order.get('displayNumber') ?? '') };
     });
   } catch (err) {
     return asHttps(err);
@@ -167,23 +224,76 @@ export const initiateMobilePayment = onCall(callableOptions, localized(async (re
 
   if (!created) {
     const snap = await paymentRef.get();
-    return { paymentId: paymentRef.id, status: snap.get('status'), duplicate: true };
+    return { paymentId: paymentRef.id, status: snap.get('status'), checkoutUrl: snap.get('checkoutUrl') ?? null, duplicate: true };
   }
 
   try {
-    const res = await provider.initiate({
-      paymentId: paymentRef.id, amount: created.charged, currency: created.currency, phone, method: input.method,
+    const res = await connector.initiate({
+      paymentId: paymentRef.id, companyId: input.companyId, restaurantId: input.restaurantId,
+      amount: created.charged, currency: created.currency, country, method: input.method, phone,
+      description: `Commande ${created.orderNumber}`,
     });
-    await paymentRef.update({ providerRef: res.providerRef, updatedAt: FieldValue.serverTimestamp() });
+    await paymentRef.update({
+      providerRef: res.providerRef, checkoutUrl: res.checkoutUrl ?? null, updatedAt: FieldValue.serverTimestamp(),
+    });
     return {
       paymentId: paymentRef.id,
       status: 'pending',
-      instructions: translateMessage(languageOf(request.data), res.instructions),
+      provider: connector.id,
+      checkoutUrl: res.checkoutUrl ?? null,
+      simulated: connector.id === 'simulated',
+      instructions: translateMessage(input.lang, res.instructions),
     };
-  } catch {
+  } catch (err) {
     await paymentRef.update({ status: 'failed', failureReason: 'provider_unreachable', updatedAt: FieldValue.serverTimestamp() });
+    if (err instanceof ConnectorNotReadyError) {
+      throw new HttpsError('unavailable', 'Ce moyen de paiement n\'est pas encore activé. Encaissez en espèces.');
+    }
     throw new HttpsError('unavailable', 'Le prestataire n\'a pas répondu. Le paiement est annulé, réessayez.');
   }
+}
+
+/** $1 — Caisse : paiement mobile money ou carte bancaire (page sécurisée). */
+export const initiateMobilePayment = onCall(callableOptions, localized(async (request) => {
+  const caller = requireCaller(request);
+  const input = parseInput(initiateMobilePaymentSchema, request.data);
+  enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
+  return startElectronicPayment({
+    ...input, amount: input.amount, actor: caller, byCustomer: false, lang: languageOf(request.data),
+  });
+}));
+
+/** Client : payer en ligne sa commande (mobile money ou carte). */
+export const initiateOnlinePayment = onCall(callableOptions, localized(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Session expirée, rechargez la page.');
+  const input = parseInput(initiateOnlinePaymentSchema, request.data);
+  return startElectronicPayment({
+    ...input, amount: null, tip: 0, actor: { uid: request.auth.uid }, byCustomer: true, lang: languageOf(request.data),
+  });
+}));
+
+/** Moyens de paiement électroniques proposés dans le pays d'un établissement. */
+export const paymentOptions = onCall(callableOptions, localized(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Session expirée, rechargez la page.');
+  const input = parseInput(paymentOptionsSchema, request.data);
+  const restaurantRef = restaurantRefOf(input.companyId, input.restaurantId);
+  const [company, restaurant, settingsSnap] = await Promise.all([
+    db.collection('companies').doc(input.companyId).get(), restaurantRef.get(), db.collection('platform').doc('settings').get(),
+  ]);
+  if (!restaurant.exists) throw new HttpsError('not-found', 'Établissement introuvable.');
+  const country = countryOf({ restaurant, company });
+  const settings = providerSettingsFrom(settingsSnap.get('payments.providers'));
+  const methods = methodsForCountry(country).map((m) => {
+    const provider = isEmulator() ? null : chooseAggregator(country, m, settings, (a) => connectorReady(a.id));
+    return {
+      id: m,
+      kind: isCard(m) ? 'card' : 'mobile',
+      label: METHOD_LABELS[m],
+      active: isEmulator() || provider !== null,
+      provider: isEmulator() ? 'simulated' : provider?.id ?? null,
+    };
+  });
+  return { country, simulated: isEmulator(), methods };
 }));
 
 /**
@@ -200,7 +310,14 @@ export async function processProviderNotification(rawBody: string, signature: st
   } catch {
     return { httpStatus: 400, body: { error: 'Notification illisible.' } };
   }
-  const n = parsed;
+  return applyNotification(parsed, null);
+}
+
+/**
+ * Applique une notification vérifiée (prestataire simulé, point générique
+ * ou connecteur d'agrégateur). Idempotent.
+ */
+export async function applyNotification(n: NormalizedNotification, rawPayload: unknown) {
   const restaurantRef = restaurantRefOf(n.companyId, n.restaurantId);
   const paymentRef = restaurantRef.collection('payments').doc(n.paymentId);
 
@@ -221,7 +338,12 @@ export async function processProviderNotification(rawBody: string, signature: st
       writeAudit(tx, { companyId: n.companyId, action: 'payment.mobile_failed', actor, targetType: 'payment', targetId: paymentRef.id });
       return { httpStatus: 200, body: { status: 'failed' } };
     }
-    tx.update(paymentRef, { status: 'succeeded', confirmedAt: FieldValue.serverTimestamp() });
+    tx.update(paymentRef, {
+      status: 'succeeded',
+      confirmedAt: FieldValue.serverTimestamp(),
+      // Réponse brute du prestataire : conservée chiffrée (preuve en cas de litige).
+      ...(rawPayload ? { providerPayloadEnc: encryptJson(rawPayload, `payment/${paymentRef.id}:provider`) } : {}),
+    });
     const tip = Number(payment.get('tip') ?? 0);
     const fee = Number(payment.get('fee') ?? 0);
     const result = applyPaymentToOrder(tx, reads,
@@ -236,7 +358,7 @@ export async function processProviderNotification(rawBody: string, signature: st
 }
 
 /** Point d'entrée HTTP appelé par le prestataire (Orange Money, MTN MoMo…). */
-export const paymentWebhook = onRequest(async (req, res) => {
+export const paymentWebhook = onRequest({ secrets: [dataEncryptionKey] }, async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).send('Méthode non autorisée');
     return;
@@ -247,16 +369,53 @@ export const paymentWebhook = onRequest(async (req, res) => {
 });
 
 /**
+ * Notifications des agrégateurs : …/paymentProviderWebhook/<prestataire>
+ * (ex. /cinetpay). Le connecteur vérifie la signature et traduit le message.
+ */
+export const paymentProviderWebhook = onRequest({ secrets: [dataEncryptionKey] }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).send('Méthode non autorisée');
+    return;
+  }
+  const id = req.path.replace(/^\/+|\/+$/g, '').split('/')[0];
+  const connector = CONNECTORS[id];
+  if (!connector || !connectorReady(id)) {
+    res.status(404).json({ error: 'Prestataire inconnu ou non raccordé.' });
+    return;
+  }
+  const rawBody = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(req.body);
+  const headers = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+  const n = await connector.parseNotification(headers, rawBody);
+  if (!n) {
+    res.status(401).json({ error: 'Notification non vérifiée.' });
+    return;
+  }
+  let payload: unknown = rawBody;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    // corps non JSON : conservé tel quel (chiffré)
+  }
+  const out = await applyNotification(n, payload);
+  res.status(out.httpStatus).json(out.body);
+});
+
+/**
  * Émulateur uniquement — joue le rôle du prestataire : fabrique une
  * notification signée et la fait passer par le MÊME traitement que le webhook.
  */
 export const simulateMobilePayment = onCall(callableOptions, localized(async (request) => {
   if (!isEmulator()) throw new HttpsError('permission-denied', 'Simulation disponible uniquement en développement.');
-  const caller = requireCaller(request);
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Session expirée, rechargez la page.');
   const input = parseInput(simulateMobilePaymentSchema, request.data);
-  enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
   const payment = await restaurantRefOf(input.companyId, input.restaurantId).collection('payments').doc(input.paymentId).get();
   if (!payment.exists) throw new HttpsError('not-found', 'Paiement introuvable.');
+  // Le caissier, ou le client qui paie en ligne sa propre commande.
+  const ownOnline = payment.get('channel') === 'online' && payment.get('createdBy') === request.auth.uid;
+  if (!ownOnline) {
+    const caller = requireCaller(request);
+    enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
+  }
   const rawBody = JSON.stringify({
     companyId: input.companyId,
     restaurantId: input.restaurantId,
@@ -281,3 +440,54 @@ function pendingFee(
     feePending: payments.filter((d) => d.get('status') === 'pending').reduce((t, d) => t + Number(d.get('fee') ?? 0), 0),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Super administrateur : raccordements des prestataires de paiement
+// ---------------------------------------------------------------------------
+function requirePlatformAdmin(request: Parameters<typeof requireCaller>[0]) {
+  const caller = requireCaller(request);
+  if (caller.claims.role !== 'super_admin') {
+    throw new HttpsError('permission-denied', 'Réservé au super administrateur de la plateforme.');
+  }
+  return caller;
+}
+
+/** Catalogue par pays et état de chaque raccordement (accès, code, activation). */
+export const paymentProvidersStatus = onCall(callableOptions, localized(async (request) => {
+  requirePlatformAdmin(request);
+  const settings = providerSettingsFrom((await db.collection('platform').doc('settings').get()).get('payments.providers'));
+  return {
+    simulated: isEmulator(),
+    providers: AGGREGATORS.map((a) => ({
+      id: a.id,
+      name: a.name,
+      website: a.website,
+      countries: Object.keys(a.coverage),
+      coverage: a.coverage,
+      credentials: a.credentials.map((k) => ({ name: k, present: Boolean(process.env[k]) })),
+      status: connectorStatus(a.id),
+      enabled: settings[a.id].enabled,
+      mode: settings[a.id].mode,
+    })),
+    countries: Object.keys(COUNTRY_WALLETS).map((c) => ({
+      country: c,
+      wallets: COUNTRY_WALLETS[c],
+      methods: methodsForCountry(c),
+      active: methodsForCountry(c).filter((m) => chooseAggregator(c, m, settings, (a) => connectorReady(a.id)) !== null),
+    })),
+  };
+}));
+
+export const savePaymentProviders = onCall(callableOptions, localized(async (request) => {
+  const caller = requirePlatformAdmin(request);
+  const input = parseInput(savePaymentProvidersSchema, request.data);
+  const clean = providerSettingsFrom(input.providers);
+  const batch = db.batch();
+  batch.set(db.collection('platform').doc('settings'), { payments: { providers: clean } }, { merge: true });
+  writeAudit(batch, {
+    companyId: 'platform', action: 'platform.payment_providers_saved', actor: caller,
+    targetType: 'platform', targetId: 'settings', details: { providers: clean },
+  });
+  await batch.commit();
+  return { providers: clean };
+}));

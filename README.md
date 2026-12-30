@@ -300,3 +300,29 @@ une région SMS autorisée (Authentication → Settings → SMS region policy) l
   à 6 h UTC), avec échéance. L'entreprise voit ses demandes (onglet *Plateforme*) et **déclare son
   paiement** ; l'éditeur **confirme l'encaissement**. Les demandes en retard sont signalées.
 - **Export** Excel / PDF : synthèse par entreprise et devise, transactions, demandes de reversement.
+
+## Galaxie par pays, tchat, paiements par pays et chiffrement
+
+- **Galaxie partenaire** : le client voit d'abord les restaurants de son pays (pays du restaurant
+  d'où il vient, sinon de son navigateur). « En voyage ? » : il choisit le pays de son séjour ;
+  son choix est retenu sur l'appareil, un bouton ramène aux restaurants de son pays.
+- **Tchat restaurant ↔ client** : sur le suivi de commande (« Écrire au restaurant ») et côté
+  personnel (icône Messages sur les commandes et à la caisse, avec le nombre de non-lus).
+  Ouvert 7 jours après la commande (1 jour si annulée). Messages chiffrés, lus uniquement par
+  les fonctions `sendOrderMessage` / `listOrderMessages`.
+- **Paiements** : catalogue par pays (`functions/src/domain/paymentCatalog.ts`) : Orange Money,
+  MTN MoMo, Moov Money, Wave, Free Money, Airtel Money, T-Money, Afrimoney et carte bancaire, via
+  CinetPay, FedaPay, PayDunya, Paystack, Flutterwave. Couverture indicative : à confirmer avec
+  chaque prestataire. Connecteurs PRÉPARÉS (`functions/src/payments/provider.ts`) : pour en
+  activer un, (1) finaliser `initiate` et `parseNotification` avec sa documentation, (2) déposer
+  ses accès (noms affichés dans l'onglet super admin « Paiements et sécurité »), (3) l'activer
+  dans cet onglet. URL de notification : `paymentProviderWebhook/<id>` (ex. `/cinetpay`).
+  Caisse : boutons « Mobile money » et « Carte bancaire » (lien de paiement sécurisé). Client :
+  « Payer en ligne » sur le suivi de commande. Émulateurs : tout est simulé.
+- **Chiffrement** : AES-256-GCM (`functions/src/lib/crypto.ts`), clé dans Secret Manager
+  (`DATA_ENCRYPTION_KEY`, 32 octets base64) — messages, e-mail/téléphone des clients (version
+  masquée affichée, « Voir les coordonnées » journalisé), numéros mobile money, réponses des
+  prestataires. Créer la clé AVANT le déploiement :
+  `openssl rand -base64 32 | firebase functions:secrets:set DATA_ENCRYPTION_KEY --project <projet> --data-file=-`.
+  Émulateurs : fichier `functions/.secret.local` (jamais versionné). Après le premier
+  déploiement : bouton « Chiffrer les données déjà enregistrées » (super admin).

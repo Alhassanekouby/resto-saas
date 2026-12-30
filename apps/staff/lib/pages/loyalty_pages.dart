@@ -69,7 +69,7 @@ class _CustomersTabState extends State<CustomersTab> {
               final docs = all.where((d) {
                 if (_search.isEmpty) return true;
                 final c = d.data();
-                return [c['displayName'], c['email'], c['phone'], c['referralCode']]
+                return [c['displayName'], c['email'], c['phone'], c['emailMasked'], c['phoneMasked'], c['referralCode']]
                     .whereType<String>()
                     .any((v) => v.toLowerCase().contains(_search));
               }).toList();
@@ -117,7 +117,8 @@ class _CustomersTabState extends State<CustomersTab> {
           leading: CircleAvatar(child: Icon(blocked ? Icons.block : Icons.person)),
           title: Text('${c['displayName'] ?? ''}'),
           subtitle: Text([
-            [c['email'], c['phone']].whereType<String>().join(' · '),
+            // Coordonnées chiffrées : version masquée (« Voir les coordonnées » pour le détail).
+            [c['email'] ?? c['emailMasked'], c['phone'] ?? c['phoneMasked']].whereType<String>().join(' · '),
             tr('{0} commande(s) payée(s) · {1} dépensés', [_int(c['ordersCount']), formatMoney(_int(c['totalSpent']), currency)]),
             tr('Code de parrainage : {0}', [c['referralCode'] ?? '']) +
                 (c['referredBy'] != null ? ' · ${tr('Parrainé par {0}', [sponsor ?? '—'])}' : ''),
@@ -131,6 +132,10 @@ class _CustomersTabState extends State<CustomersTab> {
                 tooltip: tr('Actions'),
                 onSelected: (action) => _act(context, action, d.id, '${c['displayName'] ?? ''}', currency),
                 itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'contact',
+                    child: ListTile(leading: const Icon(Icons.lock_open), title: Text(tr('Voir les coordonnées'))),
+                  ),
                   PopupMenuItem(
                     value: 'gift',
                     child: ListTile(leading: const Icon(Icons.card_giftcard), title: Text(tr('Offrir un coupon'))),
@@ -152,6 +157,29 @@ class _CustomersTabState extends State<CustomersTab> {
 
   Future<void> _act(BuildContext context, String action, String uid, String name, String currency) async {
     final messenger = ScaffoldMessenger.of(context);
+    if (action == 'contact') {
+      try {
+        final r = await Api.instance.revealCustomerContact(companyId: widget.session.companyId!, customerUid: uid);
+        if (!context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(name),
+            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SelectableText(tr('E-mail : {0}', [r['email'] ?? '—'])),
+              SelectableText(tr('Téléphone : {0}', [r['phone'] ?? '—'])),
+              const SizedBox(height: 8),
+              Text(tr('Consultation enregistrée dans le journal de sécurité.'),
+                  style: Theme.of(dialogContext).textTheme.bodySmall),
+            ]),
+            actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(tr('Fermer')))],
+          ),
+        );
+      } on ApiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+      return;
+    }
     if (action == 'gift') {
       final r = await showDialog<Map<String, dynamic>>(
         context: context,

@@ -62,5 +62,7 @@ Future<void> main() async {
     browser: web.window.navigator.language,
   );
 
+  // Pages de paiement sécurisées des prestataires : nouvel onglet.
+  openExternalUrl = (url) => web.window.open(url, '_blank');
   runApp(ClientApp(params: params, askLanguage: forced == null));
 }

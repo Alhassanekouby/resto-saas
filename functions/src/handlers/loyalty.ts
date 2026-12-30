@@ -20,6 +20,7 @@ import {
 import { priceOrder, businessDate, OrderError, ProductDoc, VatRate } from '../domain/orders';
 import { COUNTRIES } from '../domain/countries';
 import { localized } from '../i18n/translate';
+import { protectContact, readContact, customerContext } from '../lib/protect';
 
 const companyRefOf = (companyId: string) => db.collection('companies').doc(companyId);
 
@@ -70,7 +71,9 @@ export const saveCustomerProfile = onCall(callableOptions, localized(async (requ
     const now = FieldValue.serverTimestamp();
 
     if (existing.exists) {
-      tx.update(customerRef, { displayName: input.displayName, phone, email, updatedAt: now });
+      tx.update(customerRef, {
+        displayName: input.displayName, ...protectContact(email, phone, customerContext(input.companyId, uid)), updatedAt: now,
+      });
       return { created: false, referralCode: existing.get('referralCode'), welcomeCoupon: null };
     }
 
@@ -107,8 +110,8 @@ export const saveCustomerProfile = onCall(callableOptions, localized(async (requ
       uid,
       companyId: input.companyId,
       displayName: input.displayName,
-      email,
-      phone,
+      // Coordonnées chiffrées (AES-256-GCM) ; seule la version masquée est lisible.
+      ...protectContact(email, phone, customerContext(input.companyId, uid)),
       provider: (token.firebase as { sign_in_provider?: string } | undefined)?.sign_in_provider ?? null,
       referralCode,
       referredBy,
@@ -159,8 +162,7 @@ export const customerAccount = onCall(callableOptions, localized(async (request)
     hasAccount: hasCustomerAccount(request.auth.token as Record<string, unknown>),
     profile: customer.exists ? {
       displayName: customer.get('displayName'),
-      email: customer.get('email') ?? null,
-      phone: customer.get('phone') ?? null,
+      ...readContact(customer.data(), customerContext(input.companyId, uid)),
       referralCode: customer.get('referralCode'),
       ordersCount: customer.get('ordersCount') ?? 0,
       totalSpent: customer.get('totalSpent') ?? 0,

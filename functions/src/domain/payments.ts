@@ -4,10 +4,13 @@
  */
 import { createHmac, timingSafeEqual } from 'crypto';
 
-export const PAYMENT_METHODS = ['cash', 'orange_money', 'mtn_momo'] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-export const MOBILE_METHODS = ['orange_money', 'mtn_momo'] as const;
-export type MobileMethod = (typeof MOBILE_METHODS)[number];
+import { ELECTRONIC_METHODS, ElectronicMethod } from './paymentCatalog';
+
+/** Espèces + moyens électroniques du catalogue (mobile money, carte). */
+export const PAYMENT_METHODS = ['cash', ...ELECTRONIC_METHODS] as const;
+export type PaymentMethod = 'cash' | ElectronicMethod;
+export const MOBILE_METHODS = ELECTRONIC_METHODS;
+export type MobileMethod = ElectronicMethod;
 
 export type PaymentStatus = 'unpaid' | 'partially_paid' | 'paid' | 'partially_refunded' | 'refunded';
 
@@ -126,16 +129,18 @@ export function closeSessionReport(
   if (!Number.isInteger(countedCash) || countedCash < 0) {
     throw new PaymentError('Le montant compté doit être un entier positif ou nul.');
   }
-  const totalsByMethod = { cash: 0, orange_money: 0, mtn_momo: 0 } as Record<PaymentMethod, number>;
+  const zero = () => Object.fromEntries(PAYMENT_METHODS.map((m) => [m, 0])) as Record<PaymentMethod, number>;
+  const totalsByMethod = zero();
   let cashIn = 0;
   let cashOut = 0;
-  const tipsByMethod = { cash: 0, orange_money: 0, mtn_momo: 0 } as Record<PaymentMethod, number>;
-  const feesByMethod = { cash: 0, orange_money: 0, mtn_momo: 0 } as Record<PaymentMethod, number>;
+  const tipsByMethod = zero();
+  const feesByMethod = zero();
+  const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
   for (const m of movements) {
-    if (m.kind === 'payment' && m.tip) tipsByMethod[m.method] += m.tip;
-    if (m.kind === 'payment' && m.fee) feesByMethod[m.method] += m.fee;
+    if (m.kind === 'payment' && m.tip) tipsByMethod[m.method] = (tipsByMethod[m.method] ?? 0) + m.tip;
+    if (m.kind === 'payment' && m.fee) feesByMethod[m.method] = (feesByMethod[m.method] ?? 0) + m.fee;
     const signed = m.kind === 'payment' ? m.amount : -m.amount;
-    totalsByMethod[m.method] += signed;
+    totalsByMethod[m.method] = (totalsByMethod[m.method] ?? 0) + signed;
     if (m.method === 'cash') {
       if (m.kind === 'payment') cashIn += m.amount;
       else cashOut += m.amount;
@@ -144,9 +149,12 @@ export function closeSessionReport(
   // Les pourboires en espèces sont dans le tiroir : ils sont attendus aussi.
   // Pourboires et commissions perçus en espèces : aussi dans le tiroir.
   const expectedCash = openingFloat + cashIn + tipsByMethod.cash + feesByMethod.cash - cashOut;
+  // Seuls les moyens utilisés (ou les espèces) apparaissent dans le rapport.
+  const used = (r: Record<PaymentMethod, number>) =>
+    Object.fromEntries(Object.entries(r).filter(([k, v]) => k === 'cash' || v !== 0)) as Record<PaymentMethod, number>;
   return {
     openingFloat,
-    totalsByMethod,
+    totalsByMethod: used(totalsByMethod),
     cashIn,
     cashOut,
     expectedCash,
@@ -154,10 +162,10 @@ export function closeSessionReport(
     difference: countedCash - expectedCash,
     paymentsCount: movements.filter((m) => m.kind === 'payment').length,
     refundsCount: movements.filter((m) => m.kind === 'refund').length,
-    tipsByMethod,
-    tipsTotal: tipsByMethod.cash + tipsByMethod.orange_money + tipsByMethod.mtn_momo,
-    platformFeesByMethod: feesByMethod,
-    platformFeesTotal: feesByMethod.cash + feesByMethod.orange_money + feesByMethod.mtn_momo,
+    tipsByMethod: used(tipsByMethod),
+    tipsTotal: sum(tipsByMethod),
+    platformFeesByMethod: used(feesByMethod),
+    platformFeesTotal: sum(feesByMethod),
   };
 }
 
