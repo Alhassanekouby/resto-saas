@@ -201,29 +201,72 @@ class _RestaurantConversationsState extends State<_RestaurantConversations> {
       builder: (context, s) {
         if (s.hasError) return Text(tr('Erreur : {0}', [s.error]));
         if (!s.hasData) return const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
-        final docs = s.data!.docs
-            .where((d) => !widget.unreadOnly || unreadMessages(d.data(), 'staff') > 0)
-            .toList()
-          ..sort((a, b) {
-            // Non lus en premier, puis du plus récent au plus ancien.
-            final ua = unreadMessages(a.data(), 'staff') > 0 ? 0 : 1;
-            final ub = unreadMessages(b.data(), 'staff') > 0 ? 0 : 1;
-            return ua.compareTo(ub);
-          });
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final unread = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        final read = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        for (final d in s.data!.docs) {
+          (unreadMessages(d.data(), 'staff') > 0 ? unread : read).add(d);
+        }
+        final unreadBox = _box(
+          tr('Non lus ({0})', [unread.length]),
+          Icons.mark_chat_unread,
+          RestoColors.orange,
+          unread,
+          tr('Aucun message non lu.'),
+        );
+        final readBox = _box(
+          tr('Lus ({0})', [read.length]),
+          Icons.mark_chat_read,
+          RestoColors.green,
+          read,
+          tr('Aucune conversation lue.'),
+        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (widget.showName)
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
               child: Text('${widget.restaurant.data()?['name'] ?? ''}', style: theme.textTheme.titleMedium),
             ),
-          if (docs.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(widget.unreadOnly ? tr('Aucun message non lu.') : tr('Aucune conversation pour le moment.')),
-            ),
-          for (final d in docs) _tile(context, d),
+          if (widget.unreadOnly)
+            unreadBox
+          else
+            LayoutBuilder(builder: (context, box) {
+              // Écran large : non lus et lus côte à côte ; sinon l'un sous l'autre.
+              if (box.maxWidth >= 900) {
+                return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: unreadBox),
+                  const SizedBox(width: 12),
+                  Expanded(child: readBox),
+                ]);
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                unreadBox,
+                const SizedBox(height: 12),
+                readBox,
+              ]);
+            }),
+          const SizedBox(height: 12),
         ]);
       },
+    );
+  }
+
+  /// Encadré épais jaune + orange (non lus) ou jaune + vert (lus).
+  Widget _box(
+    String title,
+    IconData icon,
+    Color color,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    String empty,
+  ) {
+    return DoubleFrame(
+      inner: color,
+      title: title,
+      icon: icon,
+      padding: const EdgeInsets.all(8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (docs.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(empty)),
+        for (final d in docs) _tile(context, d),
+      ]),
     );
   }
 
@@ -235,14 +278,14 @@ class _RestaurantConversationsState extends State<_RestaurantConversations> {
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: unread > 0 ? RestoColors.yellow : Colors.transparent, width: 3),
+        side: BorderSide(color: unread > 0 ? RestoColors.orange : RestoColors.backgroundGreen, width: 2),
       ),
       child: ListTile(
         leading: Badge(
           isLabelVisible: unread > 0,
           label: Text('$unread'),
           child: Icon(fromCustomer ? Icons.mark_chat_unread_outlined : Icons.chat_bubble_outline,
-              color: RestoColors.green),
+              color: unread > 0 ? RestoColors.orange : RestoColors.green),
         ),
         title: Text(_title(o), style: unread > 0 ? const TextStyle(fontWeight: FontWeight.bold) : null),
         subtitle: Text([

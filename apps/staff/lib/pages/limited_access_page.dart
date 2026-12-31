@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
@@ -18,12 +17,7 @@ class LimitedAccessPage extends StatelessWidget {
         title: Text(tr('Resto SaaS')),
         actions: [
           const LanguageButton(),
-          const ChangePasswordButton(),
-          IconButton(
-            tooltip: tr('Se déconnecter'),
-            icon: const Icon(Icons.logout),
-            onPressed: () => FirebaseAuth.instance.signOut(),
-          ),
+          ProfileButton(login: session.user.email, role: roleLabels[session.role]),
         ],
       ),
       body: Center(

@@ -217,20 +217,17 @@ class _DashboardState extends State<_Dashboard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Wrap(spacing: 12, runSpacing: 12, children: [
-                  _Kpi(tr('Chiffre d\'affaires net'), m(stats.revenue), Icons.payments),
-                  _Kpi(tr('Commandes'), '${stats.ordersCount}', Icons.receipt_long),
-                  _Kpi(tr('Panier moyen'), m(stats.averageBasket), Icons.shopping_basket),
-                  _Kpi(tr('TVA collectée'), m(stats.vatCollected), Icons.account_balance),
-                  _Kpi(tr('Remboursements'), m(stats.refundsTotal), Icons.undo),
-                  _Kpi(tr('Pourboires (hors CA)'), m(stats.tipsTotal), Icons.volunteer_activism),
+                  _Kpi(tr('Chiffre d\'affaires net'), m(stats.revenue), Icons.payments, color: RestoColors.green),
+                  _Kpi(tr('Commandes'), '${stats.ordersCount}', Icons.receipt_long, color: RestoColors.blue),
+                  _Kpi(tr('Panier moyen'), m(stats.averageBasket), Icons.shopping_basket, color: RestoColors.teal),
+                  _Kpi(tr('TVA collectée'), m(stats.vatCollected), Icons.account_balance, color: RestoColors.indigo),
+                  _Kpi(tr('Remboursements'), m(stats.refundsTotal), Icons.undo, color: RestoColors.red),
+                  _Kpi(tr('Pourboires (hors CA)'), m(stats.tipsTotal), Icons.volunteer_activism, color: RestoColors.purple),
                   _CommissionKpi(key: ValueKey(_restaurant.id), balance: _balance, restaurant: _restaurant, companyId: _restaurant.reference.parent.parent!.id, money: m),
-                  _Kpi(tr('Annulations'), '${stats.cancelledCount}', Icons.cancel_outlined),
+                  _Kpi(tr('Annulations'), '${stats.cancelledCount}', Icons.cancel_outlined, color: RestoColors.black),
                 ]),
-                if (_days > 1) ...[
-                  const SizedBox(height: 24),
-                  Text(tr('Chiffre d\'affaires par jour'),
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 8),
+                if (_days > 1)
+                  _block(tr('Chiffre d\'affaires par jour'), Icons.bar_chart, RestoColors.green, [
                   SizedBox(
                     height: 160,
                     child: Row(
@@ -248,7 +245,10 @@ class _DashboardState extends State<_Dashboard> {
                                       : ((stats.revenueByDay[day] ?? 0) / maxDay).clamp(0.02, 1.0),
                                   alignment: Alignment.bottomCenter,
                                   child: Container(
-                                    color: Theme.of(context).colorScheme.primary,
+                                    decoration: const BoxDecoration(
+                                      color: RestoColors.green,
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -262,9 +262,8 @@ class _DashboardState extends State<_Dashboard> {
                     const Spacer(),
                     Text(_dayKeys.last, style: Theme.of(context).textTheme.bodySmall),
                   ]),
-                ],
-                const SizedBox(height: 24),
-                Text(tr('Par moyen de paiement'), style: Theme.of(context).textTheme.titleMedium),
+                ]),
+                _block(tr('Par moyen de paiement'), Icons.payments, RestoColors.blue, [
                 if (stats.byMethod.isEmpty) Text(tr('Aucun encaissement sur la période.')),
                 for (final e in stats.byMethod.entries)
                   Padding(
@@ -275,6 +274,9 @@ class _DashboardState extends State<_Dashboard> {
                         child: LinearProgressIndicator(
                           value: methodTotal == 0 ? 0 : (e.value / methodTotal).clamp(0.0, 1.0),
                           minHeight: 10,
+                          color: RestoColors.blue,
+                          backgroundColor: RestoColors.backgroundBlue,
+                          borderRadius: BorderRadius.circular(5),
                         ),
                       ),
                       SizedBox(
@@ -282,14 +284,14 @@ class _DashboardState extends State<_Dashboard> {
                           child: Text(m(e.value), textAlign: TextAlign.right)),
                     ]),
                   ),
-                const SizedBox(height: 24),
-                Text(tr('Commandes par canal'), style: Theme.of(context).textTheme.titleMedium),
-                Wrap(spacing: 8, children: [
+                ]),
+                _block(tr('Commandes par canal'), Icons.call_split, RestoColors.purple, [
+                Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final e in stats.byChannel.entries)
                     Chip(label: Text('${channelLabels[e.key] ?? e.key} : ${e.value}')),
                 ]),
-                const SizedBox(height: 24),
-                Text(tr('Produits les plus vendus'), style: Theme.of(context).textTheme.titleMedium),
+                ]),
+                _block(tr('Produits les plus vendus'), Icons.emoji_events, RestoColors.orange, [
                 if (products.isEmpty) Text(tr('Aucune commande soldée sur la période.')),
                 for (final p in products.take(10))
                   ListTile(
@@ -298,12 +300,12 @@ class _DashboardState extends State<_Dashboard> {
                     subtitle: Text(tr('{0} vendu(s)', [p.quantity])),
                     trailing: Text(m(p.amount)),
                   ),
+                ]),
               ],
             );
           },
         ),
-        const SizedBox(height: 24),
-        Text(tr('Dernières sessions de caisse'), style: Theme.of(context).textTheme.titleMedium),
+        _block(tr('Dernières sessions de caisse'), Icons.point_of_sale, RestoColors.teal, [
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _sessions,
           builder: (context, s) {
@@ -336,10 +338,25 @@ class _DashboardState extends State<_Dashboard> {
             ]);
           },
         ),
+        ]),
       ],
     );
   }
 }
+
+/// Bloc du tableau de bord : encadré jaune + couleur, avec son titre.
+Widget _block(String title, IconData icon, Color color, List<Widget> children) => Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: DoubleFrame(
+        inner: color,
+        title: title,
+        icon: icon,
+        outerWidth: 4,
+        innerWidth: 2.5,
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    );
 
 /// Commissions plateforme à reverser : cumul depuis le dernier versement
 /// confirmé (remis à zéro à chaque versement), quelle que soit la période.
@@ -380,6 +397,7 @@ class _CommissionKpiState extends State<_CommissionKpi> {
           tr('Commissions plateforme à reverser'),
           d == null ? '…' : widget.money(_int(d['due'])),
           Icons.account_balance_wallet,
+          color: RestoColors.orange,
           note: at is Timestamp
               ? tr('Dernier versement : {0}', [_day(at.toDate())])
               : tr('Aucun versement effectué pour le moment'),
@@ -390,37 +408,16 @@ class _CommissionKpiState extends State<_CommissionKpi> {
 }
 
 class _Kpi extends StatelessWidget {
-  const _Kpi(this.label, this.value, this.icon, {this.note});
+  const _Kpi(this.label, this.value, this.icon, {required this.color, this.note});
   final String label;
   final String value;
   final IconData icon;
+  final Color color;
   final String? note;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SizedBox(
-      width: 220,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: theme.colorScheme.primary),
-              const SizedBox(height: 8),
-              Text(label, style: theme.textTheme.bodyMedium),
-              Text(value, style: theme.textTheme.headlineSmall),
-              if (note != null) ...[
-                const SizedBox(height: 4),
-                Text(note!, style: theme.textTheme.bodySmall),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ColorKpi(label: label, value: value, icon: icon, color: color, note: note);
 }
 
 /// Extraction du tableau de bord en Excel ou en PDF, sur la période affichée

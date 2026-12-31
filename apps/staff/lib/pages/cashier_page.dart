@@ -31,6 +31,20 @@ Map<String, String> get paymentStatusLabels => {
 
 int _int(Object? v) => v is num ? v.toInt() : 0;
 
+/// Colonnes de la caisse.
+enum CashierColumn { toPay, paid, refunded, other }
+
+/// Range une commande dans sa colonne : remboursée (même en partie), annulée
+/// ou autre, payée, ou encore à payer.
+CashierColumn cashierColumnOf(Map<String, dynamic> o) {
+  final pay = o['paymentStatus'];
+  if (pay == 'refunded' || pay == 'partially_refunded') return CashierColumn.refunded;
+  if (o['status'] == 'cancelled') return CashierColumn.other;
+  if (pay == 'paid') return CashierColumn.paid;
+  if (pay == null || pay == 'unpaid' || pay == 'partially_paid') return CashierColumn.toPay;
+  return CashierColumn.other;
+}
+
 /// Sprint 6 — Caisse : ouverture, encaissements, remboursements, clôture.
 class CashierTab extends StatelessWidget {
   const CashierTab({super.key, required this.session, required this.company});
@@ -209,29 +223,58 @@ class _CashierState extends State<_Cashier> {
               if (s.hasError) return Center(child: Text(tr('Erreur : {0}', [s.error])));
               if (!s.hasData) return const Center(child: CircularProgressIndicator());
               final toPay = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-              final done = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final paid = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final refunded = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final others = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
               for (final d in s.data!.docs) {
-                final data = d.data();
-                final paid = data['paymentStatus'] == 'paid' ||
-                    data['paymentStatus'] == 'refunded' ||
-                    data['paymentStatus'] == 'partially_refunded';
-                if (data['status'] == 'cancelled' || paid) {
-                  done.add(d);
-                } else {
-                  toPay.add(d);
+                switch (cashierColumnOf(d.data())) {
+                  case CashierColumn.toPay:
+                    toPay.add(d);
+                  case CashierColumn.paid:
+                    paid.add(d);
+                  case CashierColumn.refunded:
+                    refunded.add(d);
+                  case CashierColumn.other:
+                    others.add(d);
                 }
               }
-              return ListView(
-                padding: const EdgeInsets.only(bottom: 24),
-                children: [
-                  _header(context, tr('À encaisser ({0})', [toPay.length])),
-                  if (toPay.isEmpty)
-                    ListTile(title: Text(tr('Aucune commande à encaisser.'))),
-                  for (final d in toPay) _orderTile(d),
-                  _header(context, tr('Payées ou annulées')),
-                  for (final d in done) _orderTile(d),
-                ],
-              );
+              final columns = [
+                _column(tr('À payer ({0})', [toPay.length]), Icons.payments_outlined, RestoColors.blue,
+                    toPay, tr('Aucune commande à encaisser.')),
+                _column(tr('Payées ({0})', [paid.length]), Icons.check_circle_outline, RestoColors.green,
+                    paid, tr('Aucune commande payée.')),
+                _column(tr('Remboursées ({0})', [refunded.length]), Icons.undo, RestoColors.red,
+                    refunded, tr('Aucune commande remboursée.')),
+                _column(tr('Autres ({0})', [others.length]), Icons.more_horiz, RestoColors.black,
+                    others, tr('Aucune autre commande.')),
+              ];
+              return LayoutBuilder(builder: (context, box) {
+                // Écran large : les 4 colonnes côte à côte ; sinon on fait
+                // défiler les colonnes de gauche à droite.
+                if (box.maxWidth >= 1100) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final c in columns)
+                          Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: c)),
+                      ],
+                    ),
+                  );
+                }
+                return ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  children: [
+                    for (final c in columns)
+                      SizedBox(
+                        width: box.maxWidth < 420 ? box.maxWidth - 40 : 340,
+                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: c),
+                      ),
+                  ],
+                );
+              });
             },
           ),
         ),
@@ -239,10 +282,32 @@ class _CashierState extends State<_Cashier> {
     );
   }
 
-  Widget _header(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-      );
+  /// Une colonne de la caisse : encadré épais jaune + couleur du statut.
+  Widget _column(
+    String title,
+    IconData icon,
+    Color color,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> orders,
+    String empty,
+  ) {
+    return DoubleFrame(
+      inner: color,
+      title: title,
+      icon: icon,
+      expand: true,
+      child: orders.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(empty, style: const TextStyle(color: RestoColors.ink)),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: orders.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, i) => _orderTile(orders[i]),
+            ),
+    );
+  }
 
   Widget _orderTile(QueryDocumentSnapshot<Map<String, dynamic>> d) {
     final o = d.data();

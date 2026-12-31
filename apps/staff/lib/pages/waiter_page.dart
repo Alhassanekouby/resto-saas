@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
@@ -181,13 +180,7 @@ class WaiterPage extends StatelessWidget {
         title: Text(tr('Prise de commande')),
         actions: [
           const LanguageButton(),
-          Center(child: Text('${loginLabel(session.user.email)} · ${roleLabels[session.role] ?? ''}')),
-          const ChangePasswordButton(),
-          IconButton(
-            tooltip: tr('Se déconnecter'),
-            icon: const Icon(Icons.logout),
-            onPressed: () => FirebaseAuth.instance.signOut(),
-          ),
+          ProfileButton(login: session.user.email, role: roleLabels[session.role]),
         ],
       ),
       body: DefaultTabController(

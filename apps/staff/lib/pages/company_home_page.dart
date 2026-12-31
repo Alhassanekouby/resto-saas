@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
@@ -38,24 +37,24 @@ class CompanyHomePage extends StatelessWidget {
     final tabs = <(Widget, Widget, bool)>[
       if (session.canManageCompany) ...[
         (
-          Tab(icon: const Icon(Icons.storefront), text: tr('Établissements')),
-          _RestaurantsTab(session: session, company: _company),
+          Tab(icon: Icon(Icons.storefront, color: RestoColors.green), text: tr('Établissements')),
+          _section(tr('Établissements'), Icons.storefront, RestoColors.green, _RestaurantsTab(session: session, company: _company)),
           false,
         ),
         (
-          Tab(icon: const Icon(Icons.groups), text: tr('Employés')),
-          _EmployeesTab(session: session, company: _company),
+          Tab(icon: Icon(Icons.groups, color: RestoColors.indigo), text: tr('Employés')),
+          _section(tr('Employés'), Icons.groups, RestoColors.indigo, _EmployeesTab(session: session, company: _company)),
           false,
         ),
       ],
       (
-        Tab(icon: const Icon(Icons.restaurant_menu), text: tr('Menu')),
-        MenuTab(session: session, company: _company),
+        Tab(icon: Icon(Icons.restaurant_menu, color: RestoColors.orange), text: tr('Menu')),
+        _section(tr('Menu'), Icons.restaurant_menu, RestoColors.orange, MenuTab(session: session, company: _company)),
         false,
       ),
       (
-        Tab(icon: const Icon(Icons.room_service), text: tr('Prise de commande')),
-        WaiterTab(session: session, company: _company),
+        Tab(icon: Icon(Icons.room_service, color: RestoColors.teal), text: tr('Prise de commande')),
+        _section(tr('Prise de commande'), Icons.room_service, RestoColors.teal, WaiterTab(session: session, company: _company)),
         false,
       ),
       // Messages des clients (tchat des commandes), avec le nombre de non-lus.
@@ -66,60 +65,60 @@ class CompanyHomePage extends StatelessWidget {
             builder: (context, n, _) => Badge(
               isLabelVisible: n > 0,
               label: Text('$n'),
-              child: const Icon(Icons.forum),
+              child: const Icon(Icons.forum, color: RestoColors.purple),
             ),
           ),
           text: tr('Messages'),
         ),
-        MessagesTab(session: session, company: _company),
+        _section(tr('Messages'), Icons.forum, RestoColors.purple, MessagesTab(session: session, company: _company)),
         false,
       ),
       (
-        Tab(icon: const Icon(Icons.table_restaurant), text: tr('Salle')),
-        FloorTab(session: session, company: _company),
+        Tab(icon: Icon(Icons.table_restaurant, color: RestoColors.brown), text: tr('Salle')),
+        _section(tr('Salle'), Icons.table_restaurant, RestoColors.brown, FloorTab(session: session, company: _company)),
         false,
       ),
       (
-        Tab(icon: const Icon(Icons.soup_kitchen), text: tr('Cuisine')),
-        KitchenTab(session: session, company: _company),
+        Tab(icon: Icon(Icons.soup_kitchen, color: RestoColors.red), text: tr('Cuisine')),
+        _section(tr('Cuisine'), Icons.soup_kitchen, RestoColors.red, KitchenTab(session: session, company: _company)),
         false,
       ),
       if (session.canCash)
         (
-          Tab(icon: const Icon(Icons.point_of_sale), text: tr('Caisse')),
-          CashierTab(session: session, company: _company),
+          Tab(icon: Icon(Icons.point_of_sale, color: RestoColors.blue), text: tr('Caisse')),
+          _section(tr('Caisse'), Icons.point_of_sale, RestoColors.blue, CashierTab(session: session, company: _company)),
           false,
         ),
       if (session.canEditCatalog)
         (
-          Tab(icon: const Icon(Icons.insights), text: tr('Tableau de bord')),
-          DashboardTab(session: session, company: _company),
+          Tab(icon: Icon(Icons.insights, color: RestoColors.green), text: tr('Tableau de bord')),
+          _section(tr('Tableau de bord'), Icons.insights, RestoColors.green, DashboardTab(session: session, company: _company)),
           false,
         ),
       // Comptes Orange Money, Wave, MTN MoMo de chaque établissement.
       if (session.canEditCatalog)
         (
-          Tab(icon: const Icon(Icons.account_balance), text: tr('Encaissement en ligne')),
-          MerchantAccountsTab(session: session, company: _company),
+          Tab(icon: Icon(Icons.account_balance, color: RestoColors.teal), text: tr('Encaissement en ligne')),
+          _section(tr('Encaissement en ligne'), Icons.account_balance, RestoColors.teal, MerchantAccountsTab(session: session, company: _company)),
           false,
         ),
       // Commission de la plateforme : demandes de reversement à payer.
       if (session.canManageCompany)
         (
-          Tab(icon: const Icon(Icons.account_balance_wallet), text: tr('Plateforme'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
-          CompanyCommissionTab(companyId: session.companyId!),
+          Tab(icon: Icon(Icons.account_balance_wallet, color: RestoColors.blue), text: tr('Plateforme'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
+          _section(tr('Plateforme'), Icons.account_balance_wallet, RestoColors.blue, CompanyCommissionTab(companyId: session.companyId!)),
           true,
         ),
       // Fidélité : clients du menu QR code, coupons, parrainage.
       if (session.canEditCatalog) ...[
         (
-          Tab(icon: const Icon(Icons.people_alt), text: tr('Clients'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
-          CustomersTab(session: session, company: _company),
+          Tab(icon: Icon(Icons.people_alt, color: RestoColors.blue), text: tr('Clients'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
+          _section(tr('Clients'), Icons.people_alt, RestoColors.blue, CustomersTab(session: session, company: _company)),
           true,
         ),
         (
-          Tab(icon: const Icon(Icons.local_offer), text: tr('Coupons'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
-          CouponsTab(session: session, company: _company),
+          Tab(icon: Icon(Icons.local_offer, color: RestoColors.blue), text: tr('Coupons'), height: 54, iconMargin: const EdgeInsets.only(bottom: 2)),
+          _section(tr('Coupons'), Icons.local_offer, RestoColors.blue, CouponsTab(session: session, company: _company)),
           true,
         ),
       ],
@@ -139,15 +138,7 @@ class CompanyHomePage extends StatelessWidget {
           ),
           actions: [
             const LanguageButton(),
-            Center(
-                child: Text(
-                    '${loginLabel(session.user.email)} · ${roleLabels[session.role] ?? ''}')),
-            const ChangePasswordButton(),
-            IconButton(
-              tooltip: tr('Se déconnecter'),
-              icon: const Icon(Icons.logout),
-              onPressed: () => FirebaseAuth.instance.signOut(),
-            ),
+            ProfileButton(login: session.user.email, role: roleLabels[session.role]),
           ],
           bottom: TabBar(
             isScrollable: tabs.length > 5,
@@ -170,6 +161,10 @@ class CompanyHomePage extends StatelessWidget {
     );
   }
 }
+
+/// Contenu d'une rubrique : encadré jaune + couleur propre à la rubrique.
+Widget _section(String title, IconData icon, Color color, Widget body) =>
+    SectionFrame(title: title, icon: icon, color: color, child: body);
 
 /// Onglet de la barre ; les onglets regroupés (Plateforme, Clients, Coupons)
 /// forment un seul encadré épais jaune (extérieur) et bleu (intérieur).
@@ -271,6 +266,7 @@ class _RestaurantsTab extends StatelessWidget {
       (tr('À emporter (menu client)'), link({})),
       (tr('Borne de commande'), link({'mode': 'kiosk'})),
       (tr('Écran public (télévision de la salle)'), link({'mode': 'display'})),
+      (tr('Tableau du menu (diaporama des produits)'), link({'mode': 'menu'})),
     ];
     return showDialog<void>(
       context: context,

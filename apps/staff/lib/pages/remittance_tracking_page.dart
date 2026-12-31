@@ -366,24 +366,6 @@ class _Kpi extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 260,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(children: [
-            Icon(icon, color: color, size: 32),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: Theme.of(context).textTheme.bodyMedium),
-                Text(value, style: Theme.of(context).textTheme.titleLarge?.copyWith(color: color)),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ColorKpi(label: label, value: value, icon: icon, color: color, width: 260);
 }

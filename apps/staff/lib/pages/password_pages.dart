@@ -158,6 +158,84 @@ class _ForcedPasswordChangePageState extends State<ForcedPasswordChangePage> {
   }
 }
 
+/// Bouton « Profil » de chaque espace : identité de la personne connectée,
+/// « Modifier mon mot de passe » et « Se déconnecter » regroupés.
+class ProfileButton extends StatelessWidget {
+  const ProfileButton({super.key, required this.login, this.role});
+  final String? login;
+  final String? role;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: PopupMenuButton<String>(
+        tooltip: tr('Profil'),
+        position: PopupMenuPosition.under,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: RestoColors.yellow, width: 3),
+        ),
+        color: Colors.white,
+        onSelected: (v) {
+          if (v == 'password') {
+            showDialog<void>(context: context, builder: (_) => const _OwnPasswordDialog());
+          } else if (v == 'logout') {
+            FirebaseAuth.instance.signOut();
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem<String>(
+            enabled: false,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const CircleAvatar(
+                backgroundColor: RestoColors.backgroundBlue,
+                child: Icon(Icons.person, color: RestoColors.blue),
+              ),
+              title: Text(loginLabel(login),
+                  style: const TextStyle(color: RestoColors.ink, fontWeight: FontWeight.bold)),
+              subtitle: role == null ? null : Text(role!),
+            ),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem<String>(
+            value: 'password',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.key, color: RestoColors.blue),
+              title: Text(tr('Modifier mon mot de passe')),
+            ),
+          ),
+          PopupMenuItem<String>(
+            value: 'logout',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.logout, color: RestoColors.red),
+              title: Text(tr('Se déconnecter')),
+            ),
+          ),
+        ],
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: RestoColors.yellow, width: 3),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.account_circle, color: RestoColors.blue),
+            const SizedBox(width: 6),
+            Text(tr('Profil'),
+                style: const TextStyle(color: RestoColors.ink, fontWeight: FontWeight.w600)),
+            const Icon(Icons.arrow_drop_down, color: RestoColors.ink),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Bouton de la barre : « Changer mon mot de passe ».
 class ChangePasswordButton extends StatelessWidget {
   const ChangePasswordButton({super.key});

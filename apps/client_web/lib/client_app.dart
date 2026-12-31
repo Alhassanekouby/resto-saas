@@ -6,12 +6,14 @@ import 'account_pages.dart';
 import 'display_page.dart';
 import 'galaxy_page.dart';
 import 'kiosk_page.dart';
+import 'menu_board_page.dart';
 
 /// Application client ouverte par le QR code de la table :
 ///   `https://…/?c=<entreprise>&r=<établissement>&t=<table>`
 /// Sans paramètre t, la commande est « à emporter ».
 /// Avec `mode=kiosk`, l'application devient une borne de commande ;
-/// avec `mode=display`, l'écran public des numéros.
+/// avec `mode=display`, l'écran public des numéros ;
+/// avec `mode=menu`, le tableau du menu qui défile (`&s=` secondes par page).
 class ClientApp extends StatelessWidget {
   const ClientApp({super.key, required this.params, this.askLanguage = true});
   final Map<String, String> params;
@@ -53,6 +55,13 @@ class ClientApp extends StatelessWidget {
     // Écran public de la salle : ?mode=display
     if (params['mode'] == 'display') {
       return DisplayPage(restaurantRef: restaurantRef);
+    }
+    // Tableau du menu (télévision, vitrine) : ?mode=menu
+    if (params['mode'] == 'menu') {
+      return MenuBoardPage(
+        restaurantRef: restaurantRef,
+        secondsPerPage: int.tryParse(params['s'] ?? '') ?? 10,
+      );
     }
     // Borne de commande : ?mode=kiosk
     if (params['mode'] == 'kiosk') {

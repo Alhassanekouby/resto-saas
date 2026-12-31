@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
@@ -30,21 +29,15 @@ class CompaniesPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(tr('Administration SaaS')),
         bottom: TabBar(tabs: [
-          Tab(icon: const Icon(Icons.business), text: tr('Entreprises clientes')),
-          Tab(icon: const Icon(Icons.travel_explore), text: tr('Galaxie partenaire')),
-          Tab(icon: const Icon(Icons.account_balance_wallet), text: tr('Commissions')),
-          Tab(icon: const Icon(Icons.fact_check), text: tr('Suivi des versements')),
-          Tab(icon: const Icon(Icons.security), text: tr('Paiements et sécurité')),
+          Tab(icon: const Icon(Icons.business, color: RestoColors.blue), text: tr('Entreprises clientes')),
+          Tab(icon: const Icon(Icons.travel_explore, color: RestoColors.purple), text: tr('Galaxie partenaire')),
+          Tab(icon: const Icon(Icons.account_balance_wallet, color: RestoColors.green), text: tr('Commissions')),
+          Tab(icon: const Icon(Icons.fact_check, color: RestoColors.teal), text: tr('Suivi des versements')),
+          Tab(icon: const Icon(Icons.security, color: RestoColors.red), text: tr('Paiements et sécurité')),
         ]),
         actions: [
           const LanguageButton(),
-          Center(child: Text(loginLabel(session.user.email))),
-          const ChangePasswordButton(),
-          IconButton(
-            tooltip: tr('Se déconnecter'),
-            icon: const Icon(Icons.logout),
-            onPressed: () => FirebaseAuth.instance.signOut(),
-          ),
+          ProfileButton(login: session.user.email, role: tr('Super administrateur')),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -53,7 +46,11 @@ class CompaniesPage extends StatelessWidget {
         label: Text(tr('Nouvelle entreprise')),
       ),
       body: TabBarView(children: [
-        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        SectionFrame(
+          title: tr('Entreprises clientes'),
+          icon: Icons.business,
+          color: RestoColors.blue,
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: companies,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -104,10 +101,31 @@ class CompaniesPage extends StatelessWidget {
           );
         },
       ),
-        const GalaxyAdminTab(),
-        const CommissionAdminTab(),
-        const RemittanceTrackingTab(),
-        const PaymentsAdminTab(),
+        ),
+        SectionFrame(
+          title: tr('Galaxie partenaire'),
+          icon: Icons.travel_explore,
+          color: RestoColors.purple,
+          child: const GalaxyAdminTab(),
+        ),
+        SectionFrame(
+          title: tr('Commissions'),
+          icon: Icons.account_balance_wallet,
+          color: RestoColors.green,
+          child: const CommissionAdminTab(),
+        ),
+        SectionFrame(
+          title: tr('Suivi des versements'),
+          icon: Icons.fact_check,
+          color: RestoColors.teal,
+          child: const RemittanceTrackingTab(),
+        ),
+        SectionFrame(
+          title: tr('Paiements et sécurité'),
+          icon: Icons.security,
+          color: RestoColors.red,
+          child: const PaymentsAdminTab(),
+        ),
       ]),
       ),
     );
