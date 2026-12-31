@@ -7,6 +7,7 @@ import { getOrCreateUser, assertFreeOrSameCompany, invitationLinkForDev } from '
 import { inviteEmployeeSchema } from '../domain/schemas';
 import { canInviteEmployee, claimsForEmployee } from '../domain/permissions';
 import { localized } from '../i18n/translate';
+import { usernameToEmail, passwordProblem } from '../domain/credentials';
 
 /**
  * F3 — Un responsable invite un employé et lui attribue un rôle
@@ -30,7 +31,23 @@ export const inviteEmployee = onCall(callableOptions, localized(async (request) 
   }
 
   const displayName = `${input.firstName} ${input.lastName}`;
-  const { user } = await getOrCreateUser(input.email, displayName);
+  // Employé sans e-mail : identifiant + mot de passe définis par le responsable.
+  const byUsername = !input.email && Boolean(input.username);
+  const loginEmail = byUsername ? usernameToEmail(input.username!) : input.email!;
+  let user;
+  if (byUsername) {
+    const problem = passwordProblem(input.password!);
+    if (problem) throw new HttpsError('invalid-argument', problem);
+    try {
+      await auth.getUserByEmail(loginEmail);
+      throw new HttpsError('already-exists', 'Cet identifiant est déjà utilisé. Choisissez-en un autre.');
+    } catch (err) {
+      if (err instanceof HttpsError) throw err;
+    }
+    user = await auth.createUser({ email: loginEmail, password: input.password!, displayName, emailVerified: false });
+  } else {
+    user = (await getOrCreateUser(loginEmail, displayName)).user;
+  }
   assertFreeOrSameCompany(user, input.companyId);
   if (user.uid === caller.uid) {
     throw new HttpsError('failed-precondition', 'Vous ne pouvez pas modifier votre propre rôle.');
@@ -42,12 +59,14 @@ export const inviteEmployee = onCall(callableOptions, localized(async (request) 
 
   batch.set(db.collection('users').doc(user.uid), {
     id: user.uid,
-    email: input.email,
+    email: byUsername ? null : loginEmail,
+    username: byUsername ? input.username : null,
+    mustChangePassword: byUsername,
     displayName,
     companyId: input.companyId,
     role: claims.role,
     restaurantIds: claims.restaurantIds,
-    status: 'invited',
+    status: byUsername ? 'active' : 'invited',
     updatedAt: now,
     updatedBy: caller.uid,
   }, { merge: true });
@@ -57,11 +76,12 @@ export const inviteEmployee = onCall(callableOptions, localized(async (request) 
     companyId: input.companyId,
     firstName: input.firstName,
     lastName: input.lastName,
-    email: input.email,
+    email: byUsername ? null : loginEmail,
+    username: byUsername ? input.username : null,
     phone: input.phone ?? null,
     role: claims.role,
     restaurantIds: claims.restaurantIds,
-    status: 'invited',
+    status: byUsername ? 'active' : 'invited',
     hiredAt: now,
     updatedAt: now,
     updatedBy: caller.uid,
@@ -82,6 +102,7 @@ export const inviteEmployee = onCall(callableOptions, localized(async (request) 
 
   return {
     uid: user.uid,
-    invitationLink: await invitationLinkForDev(input.email),
+    username: byUsername ? input.username : null,
+    invitationLink: byUsername ? undefined : await invitationLinkForDev(loginEmail),
   };
 }));

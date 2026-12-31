@@ -8,6 +8,7 @@ import 'company_home_page.dart';
 import 'limited_access_page.dart';
 import 'kitchen_page.dart';
 import 'login_page.dart';
+import 'password_pages.dart';
 import 'waiter_page.dart';
 
 /// Aiguille l'utilisateur vers le bon écran selon son rôle.
@@ -56,6 +57,13 @@ class _SessionLoaderState extends State<_SessionLoader> {
         }
         if (!s.hasData) return const _Loading();
         final session = s.data!;
+        // Mot de passe provisoire : à remplacer avant d'accéder à l'application.
+        return PasswordGuard(user: widget.user, child: _home(session));
+      },
+    );
+  }
+
+  Widget _home(Session session) {
         if (session.isSuperAdmin) {
           return CompaniesPage(session: session);
         }
@@ -70,8 +78,6 @@ class _SessionLoaderState extends State<_SessionLoader> {
           return KitchenPage(session: session);
         }
         return LimitedAccessPage(session: session);
-      },
-    );
   }
 }
 

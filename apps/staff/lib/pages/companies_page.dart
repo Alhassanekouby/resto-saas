@@ -10,6 +10,7 @@ import 'remittance_tracking_page.dart';
 import 'payments_admin_page.dart';
 import 'commission_pages.dart';
 import 'galaxy_admin_page.dart';
+import 'password_pages.dart';
 
 /// Écran du super administrateur : liste et création des entreprises (F1).
 class CompaniesPage extends StatelessWidget {
@@ -37,7 +38,8 @@ class CompaniesPage extends StatelessWidget {
         ]),
         actions: [
           const LanguageButton(),
-          Center(child: Text(session.user.email ?? '')),
+          Center(child: Text(loginLabel(session.user.email))),
+          const ChangePasswordButton(),
           IconButton(
             tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),
@@ -154,6 +156,10 @@ class _CompanyActions extends StatelessWidget {
             child: ListTile(leading: const Icon(Icons.event_busy), title: Text(tr('Résilier l\'abonnement'))),
           ),
         PopupMenuItem(
+          value: 'accounts',
+          child: ListTile(leading: const Icon(Icons.manage_accounts), title: Text(tr('Comptes et mots de passe'))),
+        ),
+        PopupMenuItem(
           value: 'commission',
           child: ListTile(leading: const Icon(Icons.percent), title: Text(tr('Commission particulière'))),
         ),
@@ -169,6 +175,13 @@ class _CompanyActions extends StatelessWidget {
   }
 
   Future<void> _run(BuildContext context, String action) async {
+    if (action == 'accounts') {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _CompanyAccountsDialog(companyId: company.id, companyName: '${company.data()['commercialName'] ?? ''}'),
+      );
+      return;
+    }
     if (action == 'commission') {
       await showDialog<void>(context: context, builder: (_) => CompanyCommissionDialog(company: company));
       return;
@@ -348,6 +361,64 @@ class _CreateCompanyDialogState extends State<_CreateCompanyDialog> {
           'email': _adminEmail.text,
         },
       }),
+    );
+  }
+}
+
+/// Super administrateur : comptes d'une entreprise cliente, avec la
+/// modification de leurs identifiants et mots de passe.
+class _CompanyAccountsDialog extends StatefulWidget {
+  const _CompanyAccountsDialog({required this.companyId, required this.companyName});
+  final String companyId;
+  final String companyName;
+
+  @override
+  State<_CompanyAccountsDialog> createState() => _CompanyAccountsDialogState();
+}
+
+class _CompanyAccountsDialogState extends State<_CompanyAccountsDialog> {
+  late Future<Map<String, dynamic>> _accounts = Api.instance.companyAccounts(widget.companyId);
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('Comptes de « {0} »', [widget.companyName])),
+      content: SizedBox(
+        width: 560,
+        child: FutureBuilder<Map<String, dynamic>>(
+          future: _accounts,
+          builder: (context, s) {
+            if (s.hasError) return Text('${s.error}');
+            if (!s.hasData) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+            final accounts = [for (final a in (s.data!['accounts'] as List? ?? const [])) Map<String, dynamic>.from(a as Map)]
+              ..sort((a, b) {
+                // Administrateurs et propriétaires en premier.
+                int rank(Map<String, dynamic> x) => switch (x['role']) { 'company_admin' => 0, 'owner' => 1, 'manager' => 2, _ => 3 };
+                return rank(a).compareTo(rank(b));
+              });
+            if (accounts.isEmpty) return Text(tr('Aucun compte.'));
+            return ListView(shrinkWrap: true, children: [
+              for (final a in accounts)
+                ListTile(
+                  leading: const Icon(Icons.person),
+                  title: Text('${a['name']}'.isEmpty ? '—' : '${a['name']}'),
+                  subtitle: Text('${a['username'] ?? a['email'] ?? ''} · ${roleLabels[a['role']] ?? a['role'] ?? ''}'),
+                  trailing: TextButton.icon(
+                    icon: const Icon(Icons.key),
+                    label: Text(tr('Modifier')),
+                    onPressed: () async {
+                      await showSetCredentialsDialog(context,
+                          uid: '${a['uid']}', name: '${a['name']}',
+                          email: a['email'] as String?, username: a['username'] as String?);
+                      setState(() => _accounts = Api.instance.companyAccounts(widget.companyId));
+                    },
+                  ),
+                ),
+            ]);
+          },
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr('Fermer')))],
     );
   }
 }

@@ -348,6 +348,11 @@ service cloud.firestore {
           allow write: if false;
         }
 
+        // Comptes marchands (clés chiffrées) : serveur uniquement, jamais lus par les écrans.
+        match /merchant_accounts/{provider} {
+          allow read, write: if false;
+        }
+
         // Commissions de la plateforme à reverser (solde depuis le dernier versement).
         match /commission_balance/{doc} {
           allow read: if canEditCatalog(companyId, restaurantId);
@@ -359,7 +364,7 @@ service cloud.firestore {
         // module par module dans les sprints suivants.
         match /{collection}/{document=**} {
           allow read: if canAccessRestaurant(companyId, restaurantId)
-            && !(collection in ["payments", "refunds", "cash_sessions", "cash_state", "receipts", "daily_stats", "commission_balance"]);
+            && !(collection in ["payments", "refunds", "cash_sessions", "cash_state", "receipts", "daily_stats", "commission_balance", "merchant_accounts"]);
           allow write: if false;
         }
       }

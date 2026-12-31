@@ -18,7 +18,9 @@ import 'commission_pages.dart';
 import 'loyalty_pages.dart';
 import 'menu_page.dart';
 import 'messages_page.dart';
+import 'merchant_accounts_page.dart';
 import 'waiter_page.dart';
+import 'password_pages.dart';
 
 /// Espace de l'administrateur client et du propriétaire :
 /// établissements (F2) et employés (F3).
@@ -94,6 +96,13 @@ class CompanyHomePage extends StatelessWidget {
           DashboardTab(session: session, company: _company),
           false,
         ),
+      // Comptes Orange Money, Wave, MTN MoMo de chaque établissement.
+      if (session.canEditCatalog)
+        (
+          Tab(icon: const Icon(Icons.account_balance), text: tr('Encaissement en ligne')),
+          MerchantAccountsTab(session: session, company: _company),
+          false,
+        ),
       // Commission de la plateforme : demandes de reversement à payer.
       if (session.canManageCompany)
         (
@@ -132,7 +141,8 @@ class CompanyHomePage extends StatelessWidget {
             const LanguageButton(),
             Center(
                 child: Text(
-                    '${session.user.email} · ${roleLabels[session.role] ?? ''}')),
+                    '${loginLabel(session.user.email)} · ${roleLabels[session.role] ?? ''}')),
+            const ChangePasswordButton(),
             IconButton(
               tooltip: tr('Se déconnecter'),
               icon: const Icon(Icons.logout),
@@ -402,8 +412,23 @@ class _EmployeesTab extends StatelessWidget {
                   leading: const Icon(Icons.person),
                   title: Text('${d.data()['firstName']} ${d.data()['lastName']}'),
                   subtitle: Text(
-                      '${d.data()['email']} · ${roleLabels[d.data()['role']] ?? d.data()['role']}'),
-                  trailing: Chip(label: Text('${d.data()['status']}')),
+                      '${d.data()['username'] != null ? tr('Identifiant : {0}', [d.data()['username']]) : d.data()['email']} · ${roleLabels[d.data()['role']] ?? d.data()['role']}'),
+                  trailing: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    Chip(label: Text('${d.data()['status']}')),
+                    // Identifiant et mot de passe (contrôle des droits côté serveur).
+                    if (d.id != session.user.uid)
+                      IconButton(
+                        tooltip: tr('Identifiants et mot de passe'),
+                        icon: const Icon(Icons.manage_accounts),
+                        onPressed: () => showSetCredentialsDialog(
+                          context,
+                          uid: d.id,
+                          name: '${d.data()['firstName']} ${d.data()['lastName']}',
+                          email: d.data()['email'] as String?,
+                          username: d.data()['username'] as String?,
+                        ),
+                      ),
+                  ]),
                 ),
             ],
           );
@@ -425,10 +450,24 @@ class _EmployeesTab extends StatelessWidget {
       ),
     );
 
-    if (result != null && context.mounted) {
-      await showInvitationLink(
-          context, tr('Employé invité'), result['invitationLink']);
+    if (result == null || !context.mounted) return;
+    if (result['username'] != null) {
+      // Employé sans e-mail : identifiants à lui remettre.
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Employé créé')),
+          content: SelectableText([
+            tr('Identifiant de connexion : {0}', [result['username']]),
+            tr('Mot de passe provisoire : celui que vous avez saisi.'),
+            tr('Il devra le changer à sa première connexion.'),
+          ].join('\n')),
+          actions: [FilledButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(tr('Fermer')))],
+        ),
+      );
+      return;
     }
+    await showInvitationLink(context, tr('Employé invité'), result['invitationLink']);
   }
 }
 
@@ -454,6 +493,10 @@ class _InviteDialogState extends State<_InviteDialog> {
   final _phone = TextEditingController();
   final Set<String> _selected = {};
   late String _role = _roles.last;
+  final _username = TextEditingController();
+  final _password = TextEditingController();
+  /// Employé sans e-mail : identifiant + mot de passe provisoire.
+  bool _noEmail = false;
 
   /// Rôles que l'appelant a le droit d'attribuer (vérifié aussi côté serveur).
   List<String> get _roles => widget.callerRole == 'company_admin'
@@ -471,7 +514,35 @@ class _InviteDialogState extends State<_InviteDialog> {
       fieldsBuilder: (_) => [
         requiredField(_first, tr('Prénom'), minLength: 1),
         requiredField(_last, tr('Nom'), minLength: 1),
-        requiredField(_email, 'E-mail', keyboardType: TextInputType.emailAddress),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _noEmail,
+          onChanged: (v) => setState(() => _noEmail = v),
+          title: Text(tr('Sans e-mail : identifiant et mot de passe')),
+        ),
+        if (!_noEmail)
+          requiredField(_email, 'E-mail', keyboardType: TextInputType.emailAddress)
+        else ...[
+          TextFormField(
+            controller: _username,
+            decoration: InputDecoration(labelText: tr('Identifiant de connexion'), helperText: tr('ex. awa.cuisine')),
+            validator: usernameValidator,
+          ),
+          Row(children: [
+            Expanded(
+              child: TextFormField(
+                controller: _password,
+                decoration: InputDecoration(labelText: tr('Mot de passe provisoire')),
+                validator: passwordValidator,
+              ),
+            ),
+            IconButton(
+              tooltip: tr('Générer un mot de passe'),
+              icon: const Icon(Icons.auto_awesome),
+              onPressed: () => setState(() => _password.text = generatePassword()),
+            ),
+          ]),
+        ],
         requiredField(_phone, tr('Téléphone (facultatif)'),
             optional: true, minLength: 6, keyboardType: TextInputType.phone),
         DropdownButtonFormField<String>(
@@ -510,7 +581,9 @@ class _InviteDialogState extends State<_InviteDialog> {
           'companyId': widget.companyId,
           'firstName': _first.text,
           'lastName': _last.text,
-          'email': _email.text,
+          if (!_noEmail) 'email': _email.text,
+          if (_noEmail) 'username': _username.text.trim().toLowerCase(),
+          if (_noEmail) 'password': _password.text,
           if (_phone.text.trim().isNotEmpty) 'phone': _phone.text,
           'role': _role,
           'restaurantIds': _needsRestaurants ? _selected.toList() : <String>[],

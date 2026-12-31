@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
+import 'password_pages.dart';
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -31,7 +33,8 @@ class _LoginPageState extends State<LoginPage> {
     });
     try {
       await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _email.text.trim(),
+        // E-mail, ou identifiant d'employé sans e-mail.
+        email: loginToEmail(_email.text),
         password: _password.text,
       );
     } on FirebaseAuthException catch (e) {
@@ -43,6 +46,10 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _resetPassword() async {
     final email = _email.text.trim();
+    if (email.isNotEmpty && !email.contains('@')) {
+      setState(() => _error = tr('Identifiant sans e-mail : demandez un nouveau mot de passe à votre responsable.'));
+      return;
+    }
     if (email.isEmpty) {
       setState(() => _error = tr('Saisissez votre e-mail pour recevoir le lien.'));
       return;
@@ -59,7 +66,7 @@ class _LoginPageState extends State<LoginPage> {
       case 'invalid-credential':
       case 'wrong-password':
       case 'user-not-found':
-        return tr('E-mail ou mot de passe incorrect.');
+        return tr('Identifiant ou mot de passe incorrect.');
       case 'user-disabled':
         return tr('Ce compte est suspendu. Contactez l\'éditeur de la plateforme.');
       case 'too-many-requests':
@@ -96,11 +103,11 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 24),
                     TextFormField(
                       controller: _email,
-                      decoration: const InputDecoration(labelText: 'E-mail'),
+                      decoration: InputDecoration(labelText: tr('E-mail ou identifiant')),
                       keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      validator: (v) => (v == null || !v.contains('@'))
-                          ? tr('E-mail invalide')
+                      autofillHints: const [AutofillHints.username],
+                      validator: (v) => (v == null || v.trim().length < 3)
+                          ? tr('E-mail ou identifiant requis')
                           : null,
                     ),
                     const SizedBox(height: 16),

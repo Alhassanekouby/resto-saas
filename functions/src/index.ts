@@ -28,9 +28,14 @@ export { openCashSession, closeCashSession } from './handlers/cashSession';
 export {
   recordCashPayment, initiateMobilePayment, simulateMobilePayment, paymentWebhook,
   initiateOnlinePayment, paymentOptions, paymentProviderWebhook, paymentProvidersStatus, savePaymentProviders,
+  checkPaymentStatus,
 } from './handlers/payments';
 export { cancelOrder } from './handlers/cancelOrder';
 export { refundPayment } from './handlers/refundPayment';
 
 export { revealCustomerContact, encryptExistingData } from './handlers/security';
 export { sendOrderMessage, listOrderMessages } from './handlers/chat';
+export { setUserCredentials, passwordChanged, companyAccounts } from './handlers/credentials';
+export {
+  listMerchantAccounts, saveMerchantAccount, testMerchantAccount, deleteMerchantAccount,
+} from './handlers/merchantAccounts';

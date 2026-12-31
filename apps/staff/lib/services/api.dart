@@ -94,6 +94,18 @@ class Api {
   Future<Map<String, dynamic>> simulateMobilePayment(Map<String, dynamic> data) =>
       _call('simulateMobilePayment', data);
 
+  /// Comptes marchands d'un établissement (Orange Money, Wave, MTN MoMo).
+  Future<Map<String, dynamic>> listMerchantAccounts(Map<String, dynamic> data) => _call('listMerchantAccounts', data);
+  Future<Map<String, dynamic>> saveMerchantAccount(Map<String, dynamic> data) => _call('saveMerchantAccount', data);
+  Future<Map<String, dynamic>> testMerchantAccount(Map<String, dynamic> data) => _call('testMerchantAccount', data);
+  Future<Map<String, dynamic>> deleteMerchantAccount(Map<String, dynamic> data) => _call('deleteMerchantAccount', data);
+  Future<Map<String, dynamic>> checkPaymentStatus(Map<String, dynamic> data) => _call('checkPaymentStatus', data);
+
+  /// Identifiants / mot de passe d'un compte (responsable).
+  Future<Map<String, dynamic>> setUserCredentials(Map<String, dynamic> data) => _call('setUserCredentials', data);
+  Future<Map<String, dynamic>> passwordChanged() => _call('passwordChanged', {});
+  Future<Map<String, dynamic>> companyAccounts(String companyId) => _call('companyAccounts', {'companyId': companyId});
+
   /// Solde des commissions à reverser d'un établissement (recalcul).
   Future<Map<String, dynamic>> commissionBalance(Map<String, dynamic> data) => _call('commissionBalance', data);
 

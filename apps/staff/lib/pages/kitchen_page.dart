@@ -8,6 +8,7 @@ import 'package:resto_core/resto_core.dart';
 import '../services/api.dart';
 import '../services/session.dart';
 import '../widgets/accessible_restaurants.dart';
+import 'password_pages.dart';
 
 /// Écran cuisine (KDS) — K1 et K2.
 class KitchenTab extends StatelessWidget {
@@ -268,7 +269,8 @@ class KitchenPage extends StatelessWidget {
         title: Text(tr('Cuisine')),
         actions: [
           const LanguageButton(),
-          Center(child: Text('${session.user.email} · ${roleLabels[session.role] ?? ''}')),
+          Center(child: Text('${loginLabel(session.user.email)} · ${roleLabels[session.role] ?? ''}')),
+          const ChangePasswordButton(),
           IconButton(
             tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),

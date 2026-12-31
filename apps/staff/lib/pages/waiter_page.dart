@@ -12,6 +12,7 @@ import '../widgets/offline_banner.dart';
 import 'cashier_page.dart';
 import 'floor_page.dart';
 import 'orders_page.dart';
+import 'password_pages.dart';
 
 /// C4 — Prise de commande par le serveur, avec le même moteur que le client.
 class WaiterTab extends StatefulWidget {
@@ -180,7 +181,8 @@ class WaiterPage extends StatelessWidget {
         title: Text(tr('Prise de commande')),
         actions: [
           const LanguageButton(),
-          Center(child: Text('${session.user.email} · ${roleLabels[session.role] ?? ''}')),
+          Center(child: Text('${loginLabel(session.user.email)} · ${roleLabels[session.role] ?? ''}')),
+          const ChangePasswordButton(),
           IconButton(
             tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),

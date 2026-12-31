@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ELECTRONIC_METHODS } from './paymentCatalog';
+import { USERNAME_PATTERN } from './credentials';
 import { COMPANY_ROLES } from './roles';
 import { COUNTRIES } from './countries';
 
@@ -62,12 +63,18 @@ export type CreateRestaurantInput = z.infer<typeof createRestaurantSchema>;
 
 export const inviteEmployeeSchema = z.object({
   companyId: z.string().min(1),
-  email: z.string().trim().toLowerCase().email(),
+  /** E-mail, OU identifiant + mot de passe pour un employé sans e-mail. */
+  email: z.string().trim().toLowerCase().email().optional(),
+  username: z.string().trim().toLowerCase().regex(USERNAME_PATTERN,
+    'Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, . _ -).').optional(),
+  password: z.string().min(1).max(128).optional(),
   firstName: trimmed(1, 60),
   lastName: trimmed(1, 60),
   phone: trimmed(6, 25).optional(),
   role: z.enum(COMPANY_ROLES),
   restaurantIds: z.array(z.string().min(1)).max(50).default([]),
+}).refine((d) => Boolean(d.email) || (Boolean(d.username) && Boolean(d.password)), {
+  message: 'Indiquez un e-mail, ou un identifiant et un mot de passe.', path: ['email'],
 });
 export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;
 
@@ -401,3 +408,32 @@ export const listOrderMessagesSchema = z.object({
   restaurantId: z.string().min(1),
   orderId: z.string().min(1).max(64),
 });
+
+export const setUserCredentialsSchema = z.object({
+  targetUid: z.string().min(1).max(128),
+  /** Nouvel e-mail de connexion, ou nouvel identifiant (employé sans e-mail). */
+  email: z.string().trim().toLowerCase().email().optional(),
+  username: z.string().trim().toLowerCase().regex(USERNAME_PATTERN,
+    'Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, . _ -).').optional(),
+  password: z.string().min(1).max(128).optional(),
+  /** Obliger la personne à choisir son propre mot de passe à la connexion. */
+  mustChangePassword: z.boolean().default(true),
+}).refine((d) => !(d.email && d.username), { message: 'E-mail OU identifiant, pas les deux.', path: ['username'] })
+  .refine((d) => Boolean(d.email || d.username || d.password), { message: 'Rien à modifier.', path: ['password'] });
+
+export const companyAccountsSchema = z.object({ companyId: z.string().min(1) });
+
+const directProvider = z.enum(['orange_money', 'wave', 'mtn_momo']);
+
+export const merchantAccountRefSchema = z.object({ ...ids, provider: directProvider });
+
+export const saveMerchantAccountSchema = z.object({
+  ...ids,
+  provider: directProvider,
+  mode: z.enum(['sandbox', 'live']).default('sandbox'),
+  enabled: z.boolean().default(true),
+  /** Champ secret vide = valeur précédente conservée. */
+  fields: z.record(z.string(), z.string().max(500)).default({}),
+});
+
+export const checkPaymentStatusSchema = z.object({ ...ids, paymentId: z.string().min(1).max(64) });

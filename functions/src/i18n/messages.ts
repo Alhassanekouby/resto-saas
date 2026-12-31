@@ -737,5 +737,135 @@ export const MESSAGES: Record<string, { en: string; es: string; pt: string }> = 
     "en": "Simulation: the customer would pay by card on the provider's secure page. Approve or decline the payment.",
     "es": "Simulación: el cliente pagaría con tarjeta en la página segura del proveedor. Valide o rechace el pago.",
     "pt": "Simulação: o cliente pagaria com cartão na página segura do prestador. Valide ou recuse o pagamento."
+  },
+  "Compte introuvable.": {
+    "en": "Account not found.",
+    "es": "Cuenta no encontrada.",
+    "pt": "Conta não encontrada."
+  },
+  "Cet identifiant est déjà utilisé. Choisissez-en un autre.": {
+    "en": "This username is already taken. Choose another.",
+    "es": "Este identificador ya está en uso. Elija otro.",
+    "pt": "Este identificador já está a ser usado. Escolha outro."
+  },
+  "Cette adresse e-mail est déjà utilisée par un autre compte.": {
+    "en": "This email address is already used by another account.",
+    "es": "Esta dirección de correo ya la usa otra cuenta.",
+    "pt": "Este endereço de e-mail já é usado por outra conta."
+  },
+  "Le mot de passe doit contenir au moins 8 caractères.": {
+    "en": "The password must be at least 8 characters long.",
+    "es": "La contraseña debe tener al menos 8 caracteres.",
+    "pt": "A palavra-passe deve ter pelo menos 8 caracteres."
+  },
+  "Le mot de passe doit contenir au moins une lettre et un chiffre.": {
+    "en": "The password must contain at least one letter and one digit.",
+    "es": "La contraseña debe contener al menos una letra y una cifra.",
+    "pt": "A palavra-passe deve conter pelo menos uma letra e um algarismo."
+  },
+  "Ce compte éditeur ne peut pas être modifié ici.": {
+    "en": "This publisher account cannot be changed here.",
+    "es": "Esta cuenta de editor no se puede modificar aquí.",
+    "pt": "Esta conta de editor não pode ser alterada aqui."
+  },
+  "Ce compte n'appartient à aucune entreprise.": {
+    "en": "This account does not belong to any company.",
+    "es": "Esta cuenta no pertenece a ninguna empresa.",
+    "pt": "Esta conta não pertence a nenhuma empresa."
+  },
+  "Ce compte n'appartient pas à votre entreprise.": {
+    "en": "This account does not belong to your company.",
+    "es": "Esta cuenta no pertenece a su empresa.",
+    "pt": "Esta conta não pertence à sua empresa."
+  },
+  "Pour votre propre compte, utilisez « Changer mon mot de passe ».": {
+    "en": "For your own account, use \"Change my password\".",
+    "es": "Para su propia cuenta, use «Cambiar mi contraseña».",
+    "pt": "Para a sua própria conta, use «Alterar a minha palavra-passe»."
+  },
+  "Seul un administrateur peut modifier un autre administrateur.": {
+    "en": "Only an administrator can change another administrator.",
+    "es": "Solo un administrador puede modificar a otro administrador.",
+    "pt": "Só um administrador pode alterar outro administrador."
+  },
+  "Un gérant ne gère que les serveurs, cuisiniers et caissiers.": {
+    "en": "A manager only manages waiters, cooks and cashiers.",
+    "es": "Un gerente solo gestiona camareros, cocineros y cajeros.",
+    "pt": "Um gerente só gere empregados de mesa, cozinheiros e caixas."
+  },
+  "Cet employé ne travaille pas dans vos établissements.": {
+    "en": "This employee does not work in your restaurants.",
+    "es": "Este empleado no trabaja en sus establecimientos.",
+    "pt": "Este funcionário não trabalha nos seus estabelecimentos."
+  },
+  "Votre rôle ne permet pas de gérer les identifiants.": {
+    "en": "Your role does not allow managing logins.",
+    "es": "Su rol no permite gestionar los identificadores.",
+    "pt": "A sua função não permite gerir os identificadores."
+  },
+  "Indiquez un e-mail, ou un identifiant et un mot de passe.": {
+    "en": "Enter an email, or a username and a password.",
+    "es": "Indique un correo, o un identificador y una contraseña.",
+    "pt": "Indique um e-mail, ou um identificador e uma palavra-passe."
+  },
+  "Rien à modifier.": {
+    "en": "Nothing to change.",
+    "es": "Nada que modificar.",
+    "pt": "Nada a alterar."
+  },
+  "Cet opérateur n'est pas proposé dans le pays de l'établissement.": {
+    "en": "This operator is not available in the restaurant's country.",
+    "es": "Este operador no está disponible en el país del establecimiento.",
+    "pt": "Este operador não está disponível no país do estabelecimento."
+  },
+  "Aucun compte enregistré pour cet opérateur.": {
+    "en": "No account saved for this operator.",
+    "es": "Ninguna cuenta registrada para este operador.",
+    "pt": "Nenhuma conta registada para este operador."
+  },
+  "Opérateur injoignable, réessayez.": {
+    "en": "Operator unreachable, try again.",
+    "es": "Operador inaccesible, vuelva a intentarlo.",
+    "pt": "Operador inacessível, tente novamente."
+  },
+  "Le client valide le paiement Orange Money sur la page sécurisée (code reçu par SMS).": {
+    "en": "The customer approves the Orange Money payment on the secure page (code received by SMS).",
+    "es": "El cliente valida el pago Orange Money en la página segura (código recibido por SMS).",
+    "pt": "O cliente valida o pagamento Orange Money na página segura (código recebido por SMS)."
+  },
+  "Le client scanne le QR code ou ouvre le lien Wave pour payer.": {
+    "en": "The customer scans the QR code or opens the Wave link to pay.",
+    "es": "El cliente escanea el código QR o abre el enlace de Wave para pagar.",
+    "pt": "O cliente digitaliza o código QR ou abre a ligação Wave para pagar."
+  },
+  "Le client reçoit une demande sur son téléphone et la valide avec son code MoMo.": {
+    "en": "The customer receives a request on their phone and approves it with their MoMo PIN.",
+    "es": "El cliente recibe una solicitud en su teléfono y la valida con su código MoMo.",
+    "pt": "O cliente recebe um pedido no telemóvel e valida-o com o seu código MoMo."
+  },
+  "Connexion à Orange Money réussie.": {
+    "en": "Connected to Orange Money.",
+    "es": "Conexión a Orange Money correcta.",
+    "pt": "Ligação à Orange Money bem-sucedida."
+  },
+  "Connexion à Wave réussie.": {
+    "en": "Connected to Wave.",
+    "es": "Conexión a Wave correcta.",
+    "pt": "Ligação à Wave bem-sucedida."
+  },
+  "Connexion à MTN MoMo réussie.": {
+    "en": "Connected to MTN MoMo.",
+    "es": "Conexión a MTN MoMo correcta.",
+    "pt": "Ligação à MTN MoMo bem-sucedida."
+  },
+  "Wave a refusé la clé API.": {
+    "en": "Wave rejected the API key.",
+    "es": "Wave rechazó la clave API.",
+    "pt": "A Wave recusou a chave API."
+  },
+  "Test impossible, réessayez.": {
+    "en": "Test failed, try again.",
+    "es": "Prueba imposible, vuelva a intentarlo.",
+    "pt": "Teste impossível, tente novamente."
   }
 };

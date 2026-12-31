@@ -6,8 +6,11 @@ import { writeAudit } from '../lib/audit';
 import { readSettlement, readOpenSession, orderAmounts, applyPaymentToOrder, restaurantRefOf } from '../lib/settlement';
 import {
   recordCashPaymentSchema, initiateMobilePaymentSchema, simulateMobilePaymentSchema, providerNotificationSchema,
-  initiateOnlinePaymentSchema, paymentOptionsSchema, savePaymentProvidersSchema,
+  initiateOnlinePaymentSchema, paymentOptionsSchema, savePaymentProvidersSchema, checkPaymentStatusSchema,
 } from '../domain/schemas';
+import { providerForMethod } from '../domain/merchantAccounts';
+import { OperatorError } from '../payments/direct';
+import { directConnectorFor, readyDirectMethods, directPaymentState } from './merchantAccounts';
 import {
   ElectronicMethod, METHOD_LABELS, isCard, methodsForCountry, providerSettingsFrom, chooseAggregator,
   AGGREGATORS, COUNTRY_WALLETS,
@@ -101,7 +104,12 @@ export const recordCashPayment = onCall(callableOptions, localized(async (reques
  * simulé avec les émulateurs ; sinon l'agrégateur activé par le super
  * administrateur, raccordé, qui couvre ce pays et ce moyen.
  */
-async function resolveConnector(country: string, method: ElectronicMethod): Promise<PaymentConnector> {
+async function resolveConnector(
+  country: string, method: ElectronicMethod, companyId: string, restaurantId: string,
+): Promise<PaymentConnector> {
+  // 1. Compte marchand du restaurant (Orange Money, Wave, MTN MoMo), raccordé et testé.
+  const direct = await directConnectorFor(companyId, restaurantId, method);
+  if (direct) return direct;
   if (isEmulator()) return simulatedProvider;
   if (!methodsForCountry(country).includes(method)) {
     throw new HttpsError('failed-precondition', 'Ce moyen de paiement n\'est pas disponible dans ce pays.');
@@ -153,7 +161,7 @@ async function startElectronicPayment(input: ElectronicStart) {
     throw new HttpsError('permission-denied', 'Cette commande ne vous appartient pas.');
   }
   const country = countryOf(pre);
-  const connector = await resolveConnector(country, input.method);
+  const connector = await resolveConnector(country, input.method, input.companyId, input.restaurantId);
 
   let created: { currency: string; charged: number; orderNumber: string } | null = null;
   try {
@@ -200,6 +208,8 @@ async function startElectronicPayment(input: ElectronicStart) {
         phoneMasked: phone ? `••••${phone.slice(-4)}` : null,
         phoneEnc: phone ? encryptText(phone, `payment/${paymentRef.id}:phone`) : null,
         provider: connector.id,
+        // Compte marchand du restaurant : l'argent arrive directement chez lui.
+        directAccount: connector.id.startsWith('direct:'),
         providerRef: null,
         checkoutUrl: null,
         channel: input.byCustomer ? 'online' : 'counter',
@@ -233,8 +243,11 @@ async function startElectronicPayment(input: ElectronicStart) {
       amount: created.charged, currency: created.currency, country, method: input.method, phone,
       description: `Commande ${created.orderNumber}`,
     });
+    const meta = (res as { meta?: Record<string, string> }).meta;
     await paymentRef.update({
       providerRef: res.providerRef, checkoutUrl: res.checkoutUrl ?? null, updatedAt: FieldValue.serverTimestamp(),
+      ...(meta && Object.keys(meta).length > 0
+        ? { providerMetaEnc: encryptJson(meta, `payment/${paymentRef.id}:meta`) } : {}),
     });
     return {
       paymentId: paymentRef.id,
@@ -246,6 +259,7 @@ async function startElectronicPayment(input: ElectronicStart) {
     };
   } catch (err) {
     await paymentRef.update({ status: 'failed', failureReason: 'provider_unreachable', updatedAt: FieldValue.serverTimestamp() });
+    if (err instanceof OperatorError) throw new HttpsError('unavailable', err.message);
     if (err instanceof ConnectorNotReadyError) {
       throw new HttpsError('unavailable', 'Ce moyen de paiement n\'est pas encore activé. Encaissez en espèces.');
     }
@@ -283,14 +297,15 @@ export const paymentOptions = onCall(callableOptions, localized(async (request) 
   if (!restaurant.exists) throw new HttpsError('not-found', 'Établissement introuvable.');
   const country = countryOf({ restaurant, company });
   const settings = providerSettingsFrom(settingsSnap.get('payments.providers'));
+  const direct = await readyDirectMethods(input.companyId, input.restaurantId);
   const methods = methodsForCountry(country).map((m) => {
     const provider = isEmulator() ? null : chooseAggregator(country, m, settings, (a) => connectorReady(a.id));
     return {
       id: m,
       kind: isCard(m) ? 'card' : 'mobile',
       label: METHOD_LABELS[m],
-      active: isEmulator() || provider !== null,
-      provider: isEmulator() ? 'simulated' : provider?.id ?? null,
+      active: direct.has(m) || isEmulator() || provider !== null,
+      provider: direct.has(m) ? `direct:${m}` : isEmulator() ? 'simulated' : provider?.id ?? null,
     };
   });
   return { country, simulated: isEmulator(), methods };
@@ -377,7 +392,16 @@ export const paymentProviderWebhook = onRequest({ secrets: [dataEncryptionKey] }
     res.status(405).send('Méthode non autorisée');
     return;
   }
-  const id = req.path.replace(/^\/+|\/+$/g, '').split('/')[0];
+  const parts = req.path.replace(/^\/+|\/+$/g, '').split('/');
+  const id = parts[0];
+  const rawDirect = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(req.body);
+  // Comptes marchands des restaurants : /<opérateur>/<entreprise>/<établissement>[/<paiement>]
+  if (providerForMethod(id) && parts.length >= 3) {
+    const headersDirect = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+    const out = await handleDirectNotification(parts[1], parts[2], parts[3], headersDirect, rawDirect);
+    res.status(out.httpStatus).json(out.body);
+    return;
+  }
   const connector = CONNECTORS[id];
   if (!connector || !connectorReady(id)) {
     res.status(404).json({ error: 'Prestataire inconnu ou non raccordé.' });
@@ -490,4 +514,68 @@ export const savePaymentProviders = onCall(callableOptions, localized(async (req
   });
   await batch.commit();
   return { providers: clean };
+}));
+
+// ---------------------------------------------------------------------------
+// Comptes marchands des restaurants : notifications et vérification
+// ---------------------------------------------------------------------------
+async function settleDirect(c: string, r: string, payment: FirebaseFirestore.DocumentSnapshot, rawPayload: unknown) {
+  const found = await directPaymentState(c, r, payment);
+  if (!found) return { httpStatus: 404, body: { error: 'Paiement inconnu.' } };
+  if (found.state === 'pending') return { httpStatus: 200, body: { status: 'pending' } };
+  return applyNotification({
+    companyId: c, restaurantId: r, paymentId: payment.id,
+    providerRef: found.check.providerRef, status: found.state, amount: found.check.amount,
+  }, rawPayload);
+}
+
+async function handleDirectNotification(
+  c: string, r: string, paymentIdFromPath: string | undefined, headers: Record<string, string | undefined>, rawBody: string,
+) {
+  let body: Record<string, unknown> = {};
+  try {
+    body = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    // corps non JSON : seule la vérification de statut fera foi
+  }
+  // Wave transmet la référence du paiement dans l'événement.
+  const data = (body.data ?? {}) as Record<string, unknown>;
+  const paymentId = paymentIdFromPath ?? (typeof data.client_reference === 'string' ? data.client_reference : '');
+  if (!paymentId) return { httpStatus: 400, body: { error: 'Paiement non précisé.' } };
+  const payment = await restaurantRefOf(c, r).collection('payments').doc(paymentId).get();
+  if (!payment.exists || payment.get('directAccount') !== true) return { httpStatus: 404, body: { error: 'Paiement inconnu.' } };
+  const found = await directPaymentState(c, r, payment).catch(() => null);
+  if (!found) return { httpStatus: 404, body: { error: 'Paiement inconnu.' } };
+  if (!(await found.connector.verifyWebhook(headers, rawBody, found.check))) {
+    return { httpStatus: 401, body: { error: 'Notification non vérifiée.' } };
+  }
+  if (found.state === 'pending') return { httpStatus: 200, body: { status: 'pending' } };
+  return applyNotification({
+    companyId: c, restaurantId: r, paymentId,
+    providerRef: found.check.providerRef, status: found.state, amount: found.check.amount,
+  }, body);
+}
+
+/**
+ * Caisse ou client : « Vérifier le paiement » auprès de l'opérateur (utile si
+ * la notification n'est pas arrivée).
+ */
+export const checkPaymentStatus = onCall(callableOptions, localized(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Session expirée, rechargez la page.');
+  const input = parseInput(checkPaymentStatusSchema, request.data);
+  const payment = await restaurantRefOf(input.companyId, input.restaurantId).collection('payments').doc(input.paymentId).get();
+  if (!payment.exists) throw new HttpsError('not-found', 'Paiement introuvable.');
+  const own = payment.get('channel') === 'online' && payment.get('createdBy') === request.auth.uid;
+  if (!own) {
+    const caller = requireCaller(request);
+    enforce(canActInRestaurant(caller.claims, input.companyId, input.restaurantId, CASH_ROLES));
+  }
+  if (payment.get('status') !== 'pending') return { status: payment.get('status') };
+  if (payment.get('directAccount') !== true) return { status: 'pending' };
+  try {
+    const out = await settleDirect(input.companyId, input.restaurantId, payment, null);
+    return { status: (out.body as { status?: string }).status ?? 'pending' };
+  } catch (err) {
+    throw new HttpsError('unavailable', err instanceof OperatorError ? err.message : 'Opérateur injoignable, réessayez.');
+  }
 }));

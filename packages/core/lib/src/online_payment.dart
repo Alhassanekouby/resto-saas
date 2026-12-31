@@ -105,6 +105,24 @@ class _OnlinePaymentSectionState extends State<OnlinePaymentSection> {
     }
   }
 
+  /// Paiement direct (compte du restaurant) : statut demandé à l'opérateur.
+  Future<void> _check() async {
+    try {
+      final r = await _call('checkPaymentStatus', {..._ids, 'paymentId': _pendingPaymentId});
+      setState(() {
+        final status = '${r['status']}';
+        _message = status == 'succeeded'
+            ? tr('Paiement confirmé. Merci !')
+            : status == 'failed'
+                ? tr('Paiement refusé ou annulé.')
+                : tr('Paiement pas encore confirmé. Réessayez dans un instant.');
+        if (status != 'pending') _pendingPaymentId = null;
+      });
+    } on FirebaseFunctionsException catch (e) {
+      setState(() => _message = e.message ?? e.code);
+    }
+  }
+
   Future<String?> _askPhone(Map<String, dynamic> method) async {
     final controller = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -202,6 +220,15 @@ class _OnlinePaymentSectionState extends State<OnlinePaymentSection> {
                   ),
                 ]),
               ],
+              if (!_simulated && _pendingPaymentId != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _check,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(tr('J\'ai payé : vérifier mon paiement')),
+                  ),
+                ),
               // Émulateurs : le client joue le rôle du prestataire.
               if (_simulated && _pendingPaymentId != null)
                 Wrap(spacing: 8, children: [

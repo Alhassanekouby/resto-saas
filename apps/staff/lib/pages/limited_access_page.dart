@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
 
 import '../services/session.dart';
+import 'password_pages.dart';
 
 /// Serveurs, cuisiniers, caissiers : leurs écrans arrivent aux sprints 3 à 6.
 class LimitedAccessPage extends StatelessWidget {
@@ -17,6 +18,7 @@ class LimitedAccessPage extends StatelessWidget {
         title: Text(tr('Resto SaaS')),
         actions: [
           const LanguageButton(),
+          const ChangePasswordButton(),
           IconButton(
             tooltip: tr('Se déconnecter'),
             icon: const Icon(Icons.logout),

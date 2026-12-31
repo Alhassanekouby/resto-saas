@@ -846,8 +846,17 @@ class _OrderPaymentPageState extends State<OrderPaymentPage> {
         if (d['channel'] == 'online') tr('payé en ligne par le client'),
       ].join(' · ')),
       trailing: Wrap(spacing: 4, children: [
+        // Compte marchand du restaurant : statut réel demandé à l'opérateur.
+        if (status == 'pending' && d['directAccount'] == true)
+          TextButton.icon(
+            onPressed: () => _run(
+                () => Api.instance.checkPaymentStatus({..._ids, 'paymentId': p.id}),
+                tr('Statut vérifié auprès de l\'opérateur.')),
+            icon: const Icon(Icons.refresh, size: 18),
+            label: Text(tr('Vérifier le paiement')),
+          ),
         // Émulateur seulement : on joue le rôle de l'opérateur.
-        if (status == 'pending' && FirebaseConfig.useEmulators) ...[
+        if (status == 'pending' && FirebaseConfig.useEmulators && d['directAccount'] != true) ...[
           TextButton(
             onPressed: () => _run(
                 () => Api.instance.simulateMobilePayment(

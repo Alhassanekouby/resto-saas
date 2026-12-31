@@ -326,3 +326,23 @@ une région SMS autorisée (Authentication → Settings → SMS region policy) l
   `openssl rand -base64 32 | firebase functions:secrets:set DATA_ENCRYPTION_KEY --project <projet> --data-file=-`.
   Émulateurs : fichier `functions/.secret.local` (jamais versionné). Après le premier
   déploiement : bouton « Chiffrer les données déjà enregistrées » (super admin).
+
+## Identifiants, mots de passe et comptes marchands des restaurants
+
+- **Identifiants** (`setUserCredentials`) : le super admin modifie les comptes des entreprises
+  (menu ⋮ d'une entreprise → « Comptes et mots de passe ») ; l'administrateur modifie toute son
+  entreprise, le propriétaire tout sauf les administrateurs, le gérant ses serveurs/cuisiniers/
+  caissiers (onglet Employés → icône). Employé sans e-mail : identifiant (ex. `awa.cuisine`) +
+  mot de passe provisoire, à changer à la première connexion. Les sessions ouvertes sont fermées
+  après un changement. Le mot de passe n'est jamais stocké ni journalisé par la plateforme.
+- **Comptes marchands** (onglet « Encaissement en ligne ») : chaque établissement raccorde son
+  compte Orange Money (Web Payment), Wave (Checkout) ou MTN MoMo (Collection). Clés chiffrées
+  (collection `merchant_accounts`, illisible par les applications). Un compte n'est utilisé
+  qu'après un « Tester la connexion » réussi ; il passe avant les agrégateurs de la plateforme.
+  Notifications : `paymentProviderWebhook/<opérateur>/<entreprise>/<établissement>[/<paiement>]`
+  (Wave : adresse affichée dans l'onglet, à déclarer dans le portail Wave Business). Un paiement
+  n'est validé qu'après vérification du statut auprès de l'opérateur (ou signature Wave) ;
+  bouton « Vérifier le paiement » à la caisse et côté client.
+  Connecteurs écrits d'après les documentations publiques : à valider en mode test avec les
+  accès de chaque opérateur avant la production. Variable facultative `CLIENT_APP_URL` dans
+  `functions/.env.<projet>` (retour du client après paiement).
