@@ -21,15 +21,9 @@ class DefaultFirebaseOptions {
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for android - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -60,5 +54,22 @@ class DefaultFirebaseOptions {
     authDomain: 'saas-resto-prod.firebaseapp.com',
     storageBucket: 'saas-resto-prod.firebasestorage.app',
     measurementId: 'G-R9YKV7X51B',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyAkWqTXQup6ZuqShu_kEzPHsXVZchvPO1M',
+    appId: '1:507318858464:ios:4ed8408aa828e1aab49685',
+    messagingSenderId: '507318858464',
+    projectId: 'saas-resto-prod',
+    storageBucket: 'saas-resto-prod.firebasestorage.app',
+    iosBundleId: 'com.monrestoran.client',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyDnb9xLVNY6q4cmUVeAj1P19hHbU_NSESg',
+    appId: '1:507318858464:android:24b0d1363fd4feb3b49685',
+    messagingSenderId: '507318858464',
+    projectId: 'saas-resto-prod',
+    storageBucket: 'saas-resto-prod.firebasestorage.app',
   );
 }

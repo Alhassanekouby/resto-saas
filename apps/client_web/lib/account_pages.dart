@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
@@ -327,8 +330,13 @@ class _PhoneTab extends StatefulWidget {
 class _PhoneTabState extends State<_PhoneTab> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
+  // Navigateur : confirmation renvoyée par Firebase (reCAPTCHA invisible).
   ConfirmationResult? _confirmation;
+  // Téléphone : identifiant de vérification envoyé avec le SMS.
+  String? _verificationId;
   bool _busy = false;
+
+  bool get _waitingCode => _confirmation != null || _verificationId != null;
   String? _error;
 
   @override
@@ -348,9 +356,13 @@ class _PhoneTabState extends State<_PhoneTab> {
       _error = null;
     });
     try {
-      // Une vérification reCAPTCHA invisible protège l'envoi des SMS.
-      final confirmation = await FirebaseAuth.instance.signInWithPhoneNumber(phone);
-      setState(() => _confirmation = confirmation);
+      if (kIsWeb) {
+        // Une vérification reCAPTCHA invisible protège l'envoi des SMS.
+        final confirmation = await FirebaseAuth.instance.signInWithPhoneNumber(phone);
+        setState(() => _confirmation = confirmation);
+      } else {
+        await _sendCodeOnPhone(phone);
+      }
     } on FirebaseAuthException catch (e) {
       setState(() => _error = _authError(e));
     } catch (e) {
@@ -360,18 +372,54 @@ class _PhoneTabState extends State<_PhoneTab> {
     }
   }
 
+  /// Android et iPhone : envoi du SMS ; sur Android, le code peut être lu
+  /// automatiquement (connexion sans saisie).
+  Future<void> _sendCodeOnPhone(String phone) {
+    final done = Completer<void>();
+    FirebaseAuth.instance.verifyPhoneNumber(
+      phoneNumber: phone,
+      verificationCompleted: (credential) async {
+        try {
+          await FirebaseAuth.instance.signInWithCredential(credential);
+          await _signedIn();
+        } catch (_) {}
+      },
+      verificationFailed: (e) {
+        if (mounted) setState(() => _error = _authError(e));
+        if (!done.isCompleted) done.complete();
+      },
+      codeSent: (verificationId, _) {
+        if (mounted) setState(() => _verificationId = verificationId);
+        if (!done.isCompleted) done.complete();
+      },
+      codeAutoRetrievalTimeout: (_) {},
+    );
+    return done.future;
+  }
+
+  Future<void> _signedIn() async {
+    if (!mounted) return;
+    await ensureCustomerProfile(context, widget.companyId);
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
   Future<void> _confirm() async {
-    final confirmation = _confirmation;
-    if (confirmation == null) return;
+    if (!_waitingCode) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await confirmation.confirm(_code.text.trim());
-      if (!mounted) return;
-      await ensureCustomerProfile(context, widget.companyId);
-      if (mounted) Navigator.of(context).pop(true);
+      final confirmation = _confirmation;
+      if (confirmation != null) {
+        await confirmation.confirm(_code.text.trim());
+      } else {
+        await FirebaseAuth.instance.signInWithCredential(PhoneAuthProvider.credential(
+          verificationId: _verificationId!,
+          smsCode: _code.text.trim(),
+        ));
+      }
+      await _signedIn();
     } on FirebaseAuthException catch (e) {
       setState(() => _error = _authError(e));
     } catch (e) {
@@ -383,7 +431,7 @@ class _PhoneTabState extends State<_PhoneTab> {
 
   @override
   Widget build(BuildContext context) {
-    final waitingCode = _confirmation != null;
+    final waitingCode = _waitingCode;
     return _AuthFrame(children: [
       Text(tr('Recevez un code par SMS : pas de mot de passe à retenir.')),
       const SizedBox(height: 16),
@@ -414,7 +462,12 @@ class _PhoneTabState extends State<_PhoneTab> {
       ),
       if (waitingCode)
         TextButton(
-          onPressed: _busy ? null : () => setState(() => _confirmation = null),
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                    _confirmation = null;
+                    _verificationId = null;
+                  }),
           child: Text(tr('Changer de numéro')),
         ),
     ]);
@@ -439,7 +492,12 @@ class _GoogleTabState extends State<_GoogleTab> {
       _error = null;
     });
     try {
-      await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+      // Navigateur : fenêtre Google ; téléphone : écran Google du système.
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
+      }
       if (!mounted) return;
       await ensureCustomerProfile(context, widget.companyId);
       if (mounted) Navigator.of(context).pop(true);

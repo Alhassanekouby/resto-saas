@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
-import 'package:web/web.dart' as web;
 
-import 'chime.dart';
+import 'platform/device.dart';
 
 /// P1 — Écran public de la salle (scénario 11).
 /// Affiche uniquement les numéros : ni nom, ni montant, ni détail.
@@ -51,9 +50,7 @@ class _DisplayPageState extends State<DisplayPage> {
 
   void _chime() {
     if (!_soundOn) return;
-    web.HTMLAudioElement()
-      ..src = chimeDataUri
-      ..play();
+    playChime();
   }
 
   /// Repère les numéros qui viennent de passer « prêts ».

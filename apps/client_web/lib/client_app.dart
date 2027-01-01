@@ -7,6 +7,8 @@ import 'display_page.dart';
 import 'galaxy_page.dart';
 import 'kiosk_page.dart';
 import 'menu_board_page.dart';
+import 'native_home_page.dart';
+import 'platform/device.dart';
 
 /// Application client ouverte par le QR code de la table :
 ///   `https://…/?c=<entreprise>&r=<établissement>&t=<table>`
@@ -36,41 +38,51 @@ class ClientApp extends StatelessWidget {
   }
 
   Widget _home() {
-    final companyId = params['c'];
-    final restaurantId = params['r'];
-    if (companyId == null || restaurantId == null) {
-      // Sans établissement : la galaxie partenaire si la plateforme l'a activée.
-      return StreamBuilder<bool>(
-        stream: galaxyEnabled(),
-        builder: (context, s) => s.data == true
-            ? const GalaxyPage(standalone: true)
-            : _scanMessage(),
-      );
+    // Appli téléphone ouverte sans lien : accueil avec le scan du QR code.
+    if (isNativeApp && (params['c'] == null || params['r'] == null)) {
+      return const LanguageGate(child: NativeHomePage());
     }
-    final restaurantRef = FirebaseFirestore.instance
-        .collection('companies')
-        .doc(companyId)
-        .collection('restaurants')
-        .doc(restaurantId);
-    // Écran public de la salle : ?mode=display
-    if (params['mode'] == 'display') {
-      return DisplayPage(restaurantRef: restaurantRef);
-    }
-    // Tableau du menu (télévision, vitrine) : ?mode=menu
-    if (params['mode'] == 'menu') {
-      return MenuBoardPage(
-        restaurantRef: restaurantRef,
-        secondsPerPage: int.tryParse(params['s'] ?? '') ?? 10,
-      );
-    }
-    // Borne de commande : ?mode=kiosk
-    if (params['mode'] == 'kiosk') {
-      return KioskPage(restaurantRef: restaurantRef);
-    }
-    final page = ClientOrderingPage(restaurantRef: restaurantRef, tableLabel: params['t']);
-    // Premier passage : le client choisit sa langue (sinon celle du pays).
-    return askLanguage ? LanguageGate(child: page) : page;
+    return restaurantScreen(params, askLanguage: askLanguage);
   }
+}
+
+/// Écran d'un établissement selon le lien : menu (table ou à emporter),
+/// borne, écran public ou tableau du menu ; sans établissement, la galaxie.
+Widget restaurantScreen(Map<String, String> params, {bool askLanguage = true}) {
+  final companyId = params['c'];
+  final restaurantId = params['r'];
+  if (companyId == null || restaurantId == null) {
+    // Sans établissement : la galaxie partenaire si la plateforme l'a activée.
+    return StreamBuilder<bool>(
+      stream: galaxyEnabled(),
+      builder: (context, s) => s.data == true
+          ? const GalaxyPage(standalone: true)
+          : _scanMessage(),
+    );
+  }
+  final restaurantRef = FirebaseFirestore.instance
+      .collection('companies')
+      .doc(companyId)
+      .collection('restaurants')
+      .doc(restaurantId);
+  // Écran public de la salle : ?mode=display
+  if (params['mode'] == 'display') {
+    return DisplayPage(restaurantRef: restaurantRef);
+  }
+  // Tableau du menu (télévision, vitrine) : ?mode=menu
+  if (params['mode'] == 'menu') {
+    return MenuBoardPage(
+      restaurantRef: restaurantRef,
+      secondsPerPage: int.tryParse(params['s'] ?? '') ?? 10,
+    );
+  }
+  // Borne de commande : ?mode=kiosk
+  if (params['mode'] == 'kiosk') {
+    return KioskPage(restaurantRef: restaurantRef);
+  }
+  final page = ClientOrderingPage(restaurantRef: restaurantRef, tableLabel: params['t']);
+  // Premier passage : le client choisit sa langue (sinon celle du pays).
+  return askLanguage ? LanguageGate(child: page) : page;
 }
 
 Widget _scanMessage() => Scaffold(
@@ -107,6 +119,13 @@ class _ClientOrderingPageState extends State<ClientOrderingPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              // Appli téléphone : retour à l'accueil (scan du QR code).
+              if (Navigator.of(context).canPop())
+                IconButton(
+                  tooltip: tr('Retour'),
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
               // Galaxie partenaire : tous les restaurants de la plateforme.
               StreamBuilder<bool>(
                 stream: _galaxy,

@@ -47,7 +47,9 @@ class FirebaseConfig {
         apiKey: 'demo-api-key',
         appId: _isAndroid
             ? '1:000000000000:android:0000000000000000'
-            : '1:000000000000:web:0000000000000000',
+            : (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+                ? '1:000000000000:ios:0000000000000000'
+                : '1:000000000000:web:0000000000000000'),
         messagingSenderId: '000000000000',
         projectId: 'demo-resto-saas',
         authDomain: 'demo-resto-saas.firebaseapp.com',

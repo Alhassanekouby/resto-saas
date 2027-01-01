@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:resto_core/resto_core.dart';
-import 'package:web/web.dart' as web;
+
+import 'navigation.dart';
+import 'platform/device.dart';
 
 /// Galaxie partenaire activée par la plateforme ?
 Stream<bool> galaxyEnabled() => FirebaseFirestore.instance
@@ -10,12 +12,6 @@ Stream<bool> galaxyEnabled() => FirebaseFirestore.instance
     .snapshots()
     .map((s) => s.data()?['marketplaceEnabled'] == true)
     .handleError((_) => false);
-
-/// Ouvre le menu en ligne d'un restaurant de la galaxie (vente à emporter).
-void openRestaurantMenu(String companyId, String restaurantId) {
-  final url = Uri.base.replace(queryParameters: {'c': companyId, 'r': restaurantId}, fragment: '');
-  web.window.location.assign(url.toString());
-}
 
 /// Galaxie partenaire : les restaurants de la plateforme situés dans le pays
 /// du client (celui du restaurant d'où il vient, sinon celui de son
@@ -35,19 +31,9 @@ class GalaxyPage extends StatefulWidget {
 
 const _countryStorageKey = 'resto.galaxy.country';
 
-String? _savedCountry() {
-  try {
-    return web.window.localStorage.getItem(_countryStorageKey);
-  } catch (_) {
-    return null;
-  }
-}
+String? _savedCountry() => storageGet(_countryStorageKey);
 
-void _saveCountry(String code) {
-  try {
-    web.window.localStorage.setItem(_countryStorageKey, code);
-  } catch (_) {}
-}
+void _saveCountry(String code) => storageSet(_countryStorageKey, code);
 
 class _GalaxyPageState extends State<GalaxyPage> {
   String? _city;
@@ -70,7 +56,7 @@ class _GalaxyPageState extends State<GalaxyPage> {
     }
     final saved = _savedCountry();
     if (saved != null && counts.containsKey(saved)) return saved;
-    final fromBrowser = countryFromLocale(web.window.navigator.language)?.code;
+    final fromBrowser = countryFromLocale(deviceLanguage())?.code;
     if (fromBrowser != null && counts.containsKey(fromBrowser)) return fromBrowser;
     final sorted = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return sorted.isEmpty ? '' : sorted.first.key;
@@ -89,7 +75,7 @@ class _GalaxyPageState extends State<GalaxyPage> {
       .where('listed', isEqualTo: true)
       .snapshots();
 
-  void _open(String url) => web.window.open(url, '_blank');
+  void _open(String url) => openExternal(url);
 
   String _mapUrl(Map<String, dynamic> e) {
     final gps = e['gps'] as Map?;
@@ -285,7 +271,7 @@ class _GalaxyPageState extends State<GalaxyPage> {
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.icon(
-              onPressed: here ? () => Navigator.of(context).maybePop() : () => openRestaurantMenu('${e['companyId']}', '${e['restaurantId']}'),
+              onPressed: here ? () => Navigator.of(context).maybePop() : () => openRestaurant(context, {'c': '${e['companyId']}', 'r': '${e['restaurantId']}'}),
               icon: const Icon(Icons.shopping_bag),
               label: Text(tr('Commander en ligne')),
             ),

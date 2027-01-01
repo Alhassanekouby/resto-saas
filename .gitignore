@@ -26,3 +26,8 @@ service-account*.json
 # Secrets locaux des émulateurs (clé de chiffrement)
 .secret.local
 functions/.secret.local
+
+# Signature Android (jamais sur GitHub)
+**/android/key.properties
+*.jks
+*.keystore

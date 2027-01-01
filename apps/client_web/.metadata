@@ -18,6 +18,12 @@ migration:
     - platform: web
       create_revision: b351702df555f55bce10eee760f8384477644750
       base_revision: b351702df555f55bce10eee760f8384477644750
+    - platform: android
+      create_revision: b351702df555f55bce10eee760f8384477644750
+      base_revision: b351702df555f55bce10eee760f8384477644750
+    - platform: ios
+      create_revision: b351702df555f55bce10eee760f8384477644750
+      base_revision: b351702df555f55bce10eee760f8384477644750
 
   # User provided section
 

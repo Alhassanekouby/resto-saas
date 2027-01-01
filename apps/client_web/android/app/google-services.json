@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "507318858464",
+    "project_id": "saas-resto-prod",
+    "storage_bucket": "saas-resto-prod.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507318858464:android:24b0d1363fd4feb3b49685",
+        "android_client_info": {
+          "package_name": "com.monrestoran.client"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDnb9xLVNY6q4cmUVeAj1P19hHbU_NSESg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:507318858464:android:e8817871b295cd10b49685",
+        "android_client_info": {
+          "package_name": "com.monrestoran.pro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDnb9xLVNY6q4cmUVeAj1P19hHbU_NSESg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

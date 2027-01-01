@@ -20,12 +20,13 @@ Future<void> main() async {
 
   // Sécurité : App Check prouve aux serveurs que les appels viennent bien de
   // NOS applications (reCAPTCHA v3 dans le navigateur, Play Integrity sur
-  // Android). Clé fournie à la construction : --dart-define=RECAPTCHA_SITE_KEY=…
+  // Android, DeviceCheck sur iPhone). Clé fournie à la construction : --dart-define=RECAPTCHA_SITE_KEY=…
   const recaptchaKey = String.fromEnvironment('RECAPTCHA_SITE_KEY');
   if (!FirebaseConfig.useEmulators && (!kIsWeb || recaptchaKey.isNotEmpty)) {
     await FirebaseAppCheck.instance.activate(
       providerWeb: recaptchaKey.isEmpty ? null : ReCaptchaV3Provider(recaptchaKey),
       providerAndroid: const AndroidPlayIntegrityProvider(),
+      providerApple: const AppleDeviceCheckProvider(),
     );
   }
 

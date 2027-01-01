@@ -25,14 +25,28 @@ class FirebaseConfig {
   static const String environment = String.fromEnvironment('ENV', defaultValue: 'dev');
   static bool get isProd => environment == 'prod';
 
-  static const FirebaseOptions _demoOptions = FirebaseOptions(
-    apiKey: 'demo-api-key',
-    appId: '1:000000000000:web:0000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'demo-resto-saas',
-    authDomain: 'demo-resto-saas.firebaseapp.com',
-    storageBucket: 'demo-resto-saas.appspot.com',
-  );
+  static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Adresse des émulateurs vue depuis l'appareil : 127.0.0.1 (navigateur,
+  /// simulateur iPhone), 10.0.2.2 (émulateur Android), ou l'adresse IP du Mac
+  /// pour un vrai téléphone : --dart-define=EMULATOR_HOST=192.168.x.x
+  static String get emulatorHost {
+    const fromBuild = String.fromEnvironment('EMULATOR_HOST');
+    if (fromBuild.isNotEmpty) return fromBuild;
+    return _isAndroid ? '10.0.2.2' : '127.0.0.1';
+  }
+
+  static FirebaseOptions get _demoOptions => FirebaseOptions(
+        apiKey: 'demo-api-key',
+        appId: _isAndroid
+            ? '1:000000000000:android:0000000000000000'
+            : (_isIos ? '1:000000000000:ios:0000000000000000' : '1:000000000000:web:0000000000000000'),
+        messagingSenderId: '000000000000',
+        projectId: 'demo-resto-saas',
+        authDomain: 'demo-resto-saas.firebaseapp.com',
+        storageBucket: 'demo-resto-saas.appspot.com',
+      );
 
   /// Options utilisées au démarrage.
   static FirebaseOptions get options =>
