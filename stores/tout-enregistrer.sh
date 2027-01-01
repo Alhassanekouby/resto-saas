@@ -1,6 +1,6 @@
 #!/bin/bash
 # Enregistre TOUT le projet Resto SaaS dans un dossier du Mac :
-#   ~/Documents/Resto-SaaS/AAAA-MM-JJ/
+#   ~/Downloads/Resto-SaaS/AAAA-MM-JJ/  (dossier Téléchargements, sur le disque du Mac, hors iCloud)
 #     01-Code               code complet (zip) + historique Git (bundle)
 #     02-Applis-web         sites prêts à déployer (prod et dev), back-office et menu
 #     03-Applis-Android     fichiers Play Store (.aab) et d'installation directe (.apk)
@@ -20,7 +20,7 @@ REPO="$HOME/develop/resto-saas"
 VERSION="${1:-1.0.0}"
 BUILD="${2:-1}"
 DATE="$(date +%Y-%m-%d)"
-DEST="$HOME/Documents/Resto-SaaS/$DATE"
+DEST="$HOME/Downloads/Resto-SaaS/$DATE"   # Téléchargements : disque du Mac, hors iCloud
 DOCS_ZIP="$HOME/Downloads/documents-resto-saas.zip"
 RECAPTCHA=()
 [ -n "${RECAPTCHA_SITE_KEY:-}" ] && RECAPTCHA=(--dart-define=RECAPTCHA_SITE_KEY="$RECAPTCHA_SITE_KEY")
@@ -131,7 +131,7 @@ mkdir -p "$STAGE/key-properties"
 cp apps/staff/android/key.properties "$STAGE/key-properties/staff-key.properties" 2>/dev/null || true
 cp apps/client_web/android/key.properties "$STAGE/key-properties/client-key.properties" 2>/dev/null || true
 cp functions/.secret.local "$STAGE/functions-secret.local" 2>/dev/null || true
-hdiutil create -quiet -encryption AES-256 -fs APFS -volname "Resto SaaS secrets" \
+hdiutil create -encryption AES-256 -fs HFS+ -volname "Resto SaaS secrets" \
   -srcfolder "$STAGE" "$DEST/06-Secrets-chiffres/resto-saas-secrets.dmg" || fail "image chiffrée des secrets"
 rm -rf "$STAGE"
 
